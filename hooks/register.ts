@@ -2,6 +2,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { readClock } from './clock'
 import { runCommand, USAGE } from './command'
+import { loadSnapshot, PANE, renderPane, TITLE } from './pane'
 import { getOwnTotals, getStatusText } from './summary'
 import { getDay, readDay } from './timelog'
 
@@ -18,13 +19,20 @@ export async function refreshStatus($: EngineInterface): Promise<void> {
   $.ui.status(getStatusText(clock, today, now))
 }
 
+/** The status line and the pane, read again from the files. */
+async function refresh($: EngineInterface): Promise<void> {
+  await refreshStatus($)
+  await loadSnapshot($)
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const result = await next(e)
     await $.command.register({ name: 'ts', description: 'Timesheet: start, switch or stop the project clock', argumentHint: '[<project>|stop|here|add|rm|list] [hh:mm]' })
-    await refreshStatus($)
+    await refresh($)
+    void $.ui.open({ id: PANE, title: TITLE })
     $.clock.every(REFRESH_MS, () => {
-      refreshStatus($).catch(error => $.ui.log(`timesheet: status not refreshed: ${String(error)}`, { to: 'debug' }))
+      refresh($).catch(error => $.ui.log(`timesheet: not refreshed: ${String(error)}`, { to: 'debug' }))
     })
 
     return result
@@ -32,8 +40,11 @@ export const register: Register = on => {
 
   on('command.run', { command: 'ts' }, async ($, e) => {
     const text = await runCommand($, e.args)
-    await refreshStatus($)
+    await refresh($)
+    if (e.args.trim() === '') await $.ui.open({ id: PANE, title: TITLE })
 
     return { text: text || USAGE }
   })
+
+  on('ui.render', { component: 'Pane', requestId: PANE }, ($, e) => renderPane($, e, () => refreshStatus($)))
 }

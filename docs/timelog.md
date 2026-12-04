@@ -40,6 +40,12 @@ A line that does not read (bad JSON, `end` before `start`, a `ref` that is not `
 Writers append: one short write per day file (`cat >>`), so concurrent writers never interleave.
 A writer drops an interval under 60 s (a slip). No writer rewrites another's lines.
 
+**The edit path.** This plugin's pane edits, adds and deletes its own lines after the fact. It
+rewrites a day file only this way: read it, copy every other row verbatim, keep the `timesheet`
+lines (changed) after them in time order, write `<day>.jsonl.edit`, and move it over the day file
+only while the day file has the size it had when read; otherwise read it again. A line appended
+by another tool meanwhile is therefore never lost. Readers must not rely on the order of lines.
+
 ## This plugin's clock
 
 The running clock is `~/.claude/timesheet/clock.json`, `{ start, project, remote }`, absent when
@@ -62,6 +68,6 @@ each counts in full on its project and issue, beside the user's own time and bes
 A day's total can therefore exceed its elapsed hours.
 
 p2kit applies these rules today (`server/timelog.py`, `resolve_day`), and ranks `timesheet` with
-the "any other source" group until it adopts this document. This plugin applies them from the day
-view of phase 2; the status line and `/ts` of phase 1 sum the clock's own lines, which never
-overlap one another.
+the "any other source" group until it adopts this document. This plugin's views show only the
+clock's lines, which never overlap one another (the pane refuses an edit that would), beside
+forge-desk's, which are never cut: they need the ranking only once they show p2kit's lines.

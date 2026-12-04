@@ -28,3 +28,37 @@ export type TimelogLine = {
   source: string
   project?: string
 }
+
+/** What the pane draws: the shown day read from the files, refreshed every 30 s and after each action. */
+export type DaySnapshot = {
+  day: string
+  // The time the snapshot was taken, ms: the running session is drawn up to it.
+  takenAt: number
+  clock: Clock | null
+  projects: Project[]
+  // The day's clock lines (`source: timesheet`) and development lines (`source: forge-desk`).
+  lines: TimelogLine[]
+}
+
+/** A session being edited in the pane: `key` is the line's `start|end`, `new:<project>` for a session being added. */
+export type SessionDraft = {
+  key: string
+  from: string
+  to: string
+  error: string
+}
+
+declare module 'claude-code' {
+  interface PluginState {
+    timesheet: {
+      // The day shown, `yyyy-mm-dd`; '' is today.
+      day: Shaped<string>
+      snapshot: Shaped<DaySnapshot | null>
+      // The project whose card is open, '' for none.
+      open: Shaped<string>
+      draft: Shaped<SessionDraft | null>
+      // The last refused action's message, '' for none.
+      notice: Shaped<string>
+    }
+  }
+}
