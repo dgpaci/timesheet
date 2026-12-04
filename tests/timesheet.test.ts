@@ -1,51 +1,8 @@
-import { expect, mock, test } from 'claude-code/testing'
-import type { TestBody } from 'claude-code/testing'
+import { expect, test } from 'claude-code/testing'
 
 import { REFRESH_MS } from '../hooks/register'
 import { getRemoteKey, parseDay, splitByDay, toLocalIso } from '../hooks/timelog'
-
-const MINUTE = 60 * 1000
-// 4 December 2026, 09:00 local time.
-const T0 = new Date(2026, 11, 4, 9, 0).getTime()
-const DAY_FILE = '/h/.claude/timelog/2026-12-04.jsonl'
-const CLOCK_FILE = '/h/.claude/timesheet/clock.json'
-const PROJECTS_FILE = '/h/.claude/timesheet/projects.json'
-const ANACI = 'hub.genro.com/anaci/anaci'
-
-/** A session in a checkout whose origin is `remote`, over an in-memory home `/h`; returns the files and the status line. */
-async function setUp(on: Parameters<TestBody>[1], $: Parameters<TestBody>[0], files: Record<string, string> = {}, remote: string | null = null, now = T0) {
-  const status: (string | undefined)[] = []
-  const clock = mock.clock(on, { now })
-  on('env.get', () => ({ value: '/h' }))
-  on('session.repo', () => ({ value: remote === null ? null : { root: '/h/src/anaci', remote, internal: false, name: null } }))
-  on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('command.register', (_, e) => ({ value: { command: e.name } }))
-  on('ui.status', (_, e) => {
-    status.push(e.text)
-    return { value: undefined }
-  })
-  // A missing file reads as empty, as the mod reads a missing one.
-  on('fs.read', (_, e) => ({ value: files[e.path] ?? '' }))
-  on('fs.write', (_, e) => {
-    files[e.path] = e.text
-    return { value: undefined }
-  })
-  // The day files are appended with `sh … cat >>`, the clock removed with `rm -f`.
-  on('process.run', (_, e) => {
-    const path = e.argv.at(-1) ?? ''
-    if (e.argv[0] === 'rm') delete files[path]
-    else files[path] = (files[path] ?? '') + (e.init?.stdin ?? '')
-    return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
-  })
-  await $.session.start({ cwd: '/h', surface: 'desktop', isInteractive: true })
-
-  return { files, status, clock }
-}
-
-const ts = ($: Parameters<TestBody>[0], { args }: { args: string }) =>
-  $.command.run({ command: 'ts', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })
-const projects = (...list: { name: string; remotes: string[] }[]) => ({ [PROJECTS_FILE]: JSON.stringify({ projects: list }) })
-const lines = (text: string | undefined) => (text ?? '').split('\n').filter(Boolean).map(row => JSON.parse(row) as Record<string, unknown>)
+import { ANACI, CLOCK_FILE, DAY_FILE, lines, MINUTE, projects, PROJECTS_FILE, setUp, T0, ts } from './helpers'
 
 test('remote URLs and keys normalize to host/owner/repo', async () => {
   expect(getRemoteKey('git@hub.genro.com:anaci/anaci.git')).toBe(ANACI)

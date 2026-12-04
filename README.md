@@ -20,6 +20,10 @@ project timesheets). The running project and its time show in the status line of
 
 Status line: `⏱ anaci 0:42 · today 3:15`.
 
+The *Timesheet* pane, beside the other mods' panes, shows a day as one card per project: time
+range, own time and Claude development time, `▶`/`■` to start, switch and stop, and the sessions
+of a card to edit, add or delete. `◀`/`▶` move between days.
+
 ## Install while developing
 
 ```
@@ -31,5 +35,5 @@ or add the path to `CLAUDE_CODE_PLUGIN_DIRS`. Tests: `claude plugin test .`.
 ## Docs
 
 - `docs/design.md` — design and phases (1: command and status line; 2: pane with the day's cards;
-  3: local browser page).
+  3: local browser page, to do).
 - `docs/timelog.md` — the time log contract and its overlap rules.

@@ -54,8 +54,9 @@ tools see the same clock.
 This plugin owns the rules (moved from p2kit, `docs/timelog.md`): the user's own time counts
 once — where intervals overlap, declared time beats inferred (manual > clock > others >
 presence), then an issue beats the project, then the latest started; forge-desk lines are
-parallel work, never cut. Phase 1 needs none of it (one clock, its own lines); the day view of
-phase 2 applies it.
+parallel work, never cut. The pane shows only the clock's lines, which never overlap
+one another (an edit that would is refused), and forge-desk's, which are never cut: it needs none
+of the ranking until it shows p2kit's lines too.
 
 ## Commands (phase 1)
 
@@ -75,18 +76,35 @@ project including it. Every session re-reads `clock.json` each 30 s, so a switch
 session shows in all of them. Stopped: no entry. A session running more than 10 hours gets a
 `⚠` (a forgotten clock), never an automatic stop.
 
-## Editing sessions (phase 2)
+## The pane (phase 2)
 
-Day files have concurrent appenders. An edit touches only `source: timesheet` lines: read the
-file, change them, write a temporary file, and rename it over the day file only if the file has
-not grown meanwhile (else retry). forge-desk and p2kit lines are copied as they are.
+A *Timesheet* tab, opened at session start beside the other mods' panes (and by a bare `/ts`):
+
+- **Header** — the day (`◀` previous, `▶` next and *Today* on a past day), its own and dev totals.
+- **One card per project** worked on that day, in the order work started: `●` running (green) or
+  logged, `○` development time only; the time range, own time, `dev h:mm`; `▶` start (or switch) and
+  `■` stop on today's cards; `▸` opens the sessions.
+- **Sessions** — `from–to` and length; the running one reads `–now`. `✎` edits the times in place
+  (*From*, *To*, Enter or *Save*), `✕` deletes after a *Delete this session?* confirmation,
+  `+ session` adds time the clock missed. The running session is not edited: stop it first.
+- **Start:** — today, the projects with no card yet, one `▶` each.
+- A refused action shows its message in red (an edit's under its fields).
+
+An edited or added session must last a minute, stay in its day (`24:00` ends it at midnight), end
+by now, and overlap neither another clock session nor the running one. Mobile draws no inputs:
+there the pane starts, stops and deletes, but does not edit.
+
+**Edit path** — day files have concurrent appenders. An edit rewrites only `source: timesheet`
+lines: the file is read, the other rows are copied verbatim, the result goes to
+`<day>.jsonl.edit`, and a `sh` step moves it over the day file only while the file still has the
+size it had when read; else the day is read again (three tries, then the edit is refused).
 
 ## Phases
 
-1. **Slash command + status line** — the commands above, the status line, `docs/timelog.md` as
+1. **Slash command + status line** — done: the commands above, the status line, `docs/timelog.md` as
    the contract (adapted from p2kit's `pm-schema.md` → Time log, with the `timesheet` source).
-2. **Pane in Claude** — the day's cards per project (time range, own total, dev total), a card
-   opens its sessions, editable; previous/next day.
+2. **Pane in Claude** — done: the day's cards, start/switch/stop buttons, sessions edited, added
+   and deleted, previous/next day.
 3. **Local browser page** — the same day view, plus week and month totals per project.
 
 Out of scope: p2kit reading this plugin's clock and lines (its own change), per-person recaps in
