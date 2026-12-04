@@ -1,0 +1,99 @@
+# Design
+
+A personal clock: the user says which project they start on and when they move to another.
+Start and end only — no type, no description. Development time that forge-desk records from
+Claude sessions is shown alongside, never merged into the clock.
+
+The model is erpy's `erpy_task.attivita`: one **activity** per project per day, made of
+**sessions** (from–to); starting a project closes the open one (a switch); a closed activity can
+be resumed.
+
+## Data
+
+Everything lives in the home folder, outside any repo.
+
+| File | Content | Writers |
+| --- | --- | --- |
+| `~/.claude/timesheet/projects.json` | the personal project list | this plugin |
+| `~/.claude/timesheet/clock.json` | the running clock, absent when stopped | this plugin |
+| `~/.claude/timelog/<yyyy-mm-dd>.jsonl` | one interval per line (`docs/timelog.md`) | this plugin, forge-desk, p2kit |
+
+**Projects** — `{ "projects": [ { "name": "anaci", "remotes": ["hub.genro.com/anaci/anaci"] },
+{ "name": "admin", "remotes": [] } ] }`. A name is unique (case ignored); remotes are normalized
+`host/owner/repo`. A project without remotes is non-repo work (administration, meetings, a
+client).
+
+**Clock** — `{ "start", "project", "remote" }`. One clock per person, shared by every session:
+it is a file, not `$.store`, so every session's status line, the future browser page and other
+tools see the same clock.
+
+**Time log line** written by this plugin, format unchanged:
+
+```json
+{"start": "2026-12-04T09:00:00+01:00", "end": "2026-12-04T10:30:00+01:00", "remote": "hub.genro.com/anaci/anaci", "ref": null, "kind": "desk", "source": "timesheet", "project": "anaci"}
+```
+
+- `remote` — the session's origin when it is one of the project's remotes, else the project's
+  first remote, `null` for non-repo work. Readers keyed on the remote keep working.
+- `project` — the project's **name** (p2kit's desk clock writes a folder path there). p2kit matches
+  a line with no `remote` by folder, so non-repo time never lands in a p2kit project's timesheet.
+- `kind: desk` — the user's own declared time, as p2kit's desk clock writes it, so p2kit's
+  timesheets keep a kind they know. `ref: null` — no issue.
+- Cut at local midnight; an interval under 60 s is dropped (a slip).
+
+## Mapping the erpy model
+
+- **activity** (project, day) = the `source: timesheet` lines of that project in the day file;
+  forge-desk lines whose remote is one of the project's remotes are shown beside it as `dev`.
+- **session** = one line.
+- **switch** = stop and start at the same instant. **resume** = a new session on a project that
+  already has an activity today. No extra storage: the time log is the activity.
+
+## Overlaps
+
+This plugin owns the rules (moved from p2kit, `docs/timelog.md`): the user's own time counts
+once — where intervals overlap, declared time beats inferred (manual > clock > others >
+presence), then an issue beats the project, then the latest started; forge-desk lines are
+parallel work, never cut. Phase 1 needs none of it (one clock, its own lines); the day view of
+phase 2 applies it.
+
+## Commands (phase 1)
+
+| Command | Effect |
+| --- | --- |
+| `/ts` | status: running project and elapsed, today's own total per project |
+| `/ts <project> [hh:mm]` | start, or switch from the running project; optional start time today |
+| `/ts here [hh:mm]` | the same, on the project of this session's repo |
+| `/ts stop [hh:mm]` | stop; a time corrects a clock left running |
+| `/ts add <name> [<remote> \| here ...]` · `/ts rm <name>` · `/ts list` | manage the project list |
+
+`stop`, `here`, `add`, `rm`, `list` are reserved: no project may take those names. A time is
+refused in the future or before the running session's start.
+
+**Status line** — `⏱ anaci 0:42 · today 3:15`: the running session, and today's own time on that
+project including it. Every session re-reads `clock.json` each 30 s, so a switch made in one
+session shows in all of them. Stopped: no entry. A session running more than 10 hours gets a
+`⚠` (a forgotten clock), never an automatic stop.
+
+## Editing sessions (phase 2)
+
+Day files have concurrent appenders. An edit touches only `source: timesheet` lines: read the
+file, change them, write a temporary file, and rename it over the day file only if the file has
+not grown meanwhile (else retry). forge-desk and p2kit lines are copied as they are.
+
+## Phases
+
+1. **Slash command + status line** — the commands above, the status line, `docs/timelog.md` as
+   the contract (adapted from p2kit's `pm-schema.md` → Time log, with the `timesheet` source).
+2. **Pane in Claude** — the day's cards per project (time range, own total, dev total), a card
+   opens its sessions, editable; previous/next day.
+3. **Local browser page** — the same day view, plus week and month totals per project.
+
+Out of scope: p2kit reading this plugin's clock and lines (its own change), per-person recaps in
+the project repos.
+
+## Coexistence with p2kit's clock
+
+Until p2kit becomes a reader, its desk clock (`p2kit-desk`) and this one can both run. p2kit
+ranks an unknown source below its own clock, so overlapping time is not counted twice in its
+timesheets; still, use one clock.

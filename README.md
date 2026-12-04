@@ -1,0 +1,35 @@
+# timesheet
+
+A Claude Code mod for a personal timesheet. Say which project you start on and when you move to
+another: the clock writes start and end to the local time log `~/.claude/timelog/`, shared with
+forge-desk (which records your Claude development sessions there) and p2kit (which reads it for
+project timesheets). The running project and its time show in the status line of every session.
+
+## Use
+
+```
+/ts add anaci here          # a project, with this repository's origin
+/ts add admin               # non-repo work
+/ts anaci                   # start, or switch from the running project
+/ts admin 14:30             # switch at a past time today
+/ts here                    # the project of this session's repository
+/ts stop [hh:mm]            # stop
+/ts                         # today: own time per project, and Claude development time
+/ts list · /ts rm <name>
+```
+
+Status line: `⏱ anaci 0:42 · today 3:15`.
+
+## Install while developing
+
+```
+claude --plugin-dir ~/sviluppo/claude/timesheet
+```
+
+or add the path to `CLAUDE_CODE_PLUGIN_DIRS`. Tests: `claude plugin test .`.
+
+## Docs
+
+- `docs/design.md` — design and phases (1: command and status line; 2: pane with the day's cards;
+  3: local browser page).
+- `docs/timelog.md` — the time log contract and its overlap rules.

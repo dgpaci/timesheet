@@ -1,0 +1,8 @@
+{
+  "name": "timesheet",
+  "version": "0.1.0",
+  "description": "Personal timesheet: a project clock driven by /ts, shown in the status line, written to the shared local time log",
+  "author": { "name": "Davide Paci" },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}
