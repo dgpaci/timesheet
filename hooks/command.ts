@@ -2,6 +2,7 @@ import type { EngineInterface } from 'claude-code'
 
 import type { Project } from '../types'
 import { addProject, findByRemote, findProject, loadProjects, readClock, removeProject, startClock, stopClock, TimesheetError } from './clock'
+import { openReport } from './report'
 import { formatDuration, getSummaryText } from './summary'
 import { getDay, getRemoteKey, readDay } from './timelog'
 
@@ -10,6 +11,7 @@ export const USAGE = [
   '/ts <project> [hh:mm] — start, or switch to the project',
   "/ts here [hh:mm] — the same, on this repository's project",
   '/ts stop [hh:mm] — stop the clock',
+  '/ts web — the report in the browser: day, week, month',
   '/ts add <name> [<remote>|here ...] · /ts rm <name> · /ts list — the projects',
 ].join('\n')
 
@@ -76,6 +78,9 @@ export async function runCommand($: EngineInterface, args: string): Promise<stri
         const { clock, seconds } = await stopClock($, home, parseTime(rest[0], now) ?? now, now)
         return `Stopped ${clock.project} (${formatDuration(seconds)}).`
       }
+      case 'web':
+        await openReport($)
+        return 'Opened the timesheet report in the browser.'
       case 'here':
         return await start($, home, await getHereProject($, projects), rest[0], now)
       case 'add': {
