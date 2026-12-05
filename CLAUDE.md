@@ -35,5 +35,10 @@ Softwell repo: Claude attribution in commits and PRs is allowed.
 - The mod has no Node and no npm: file I/O through `$.fs` and `$.process`.
 - Ask the user whether a new branch should be a worktree or a plain branch.
 - Mod style reference: `~/sviluppo/claude/forge-desk`, `~/sviluppo/claude/p2kit`.
+- Test harness quirks: the test `Engine` is not an `EngineInterface`, so hook functions are tested
+  through events (`ts()`, `mock.clock(...).advance(REFRESH_MS)`), never called directly; the test
+  engine has no `$.fs.remove` (use `rm -f` through `$.process.run`).
+- `$.fs.write` is not atomic: a file another reader polls (the report page) is written by `sh` to a
+  temp file and moved over it with `mv`.
 - Load while developing: `claude --plugin-dir ~/sviluppo/claude/timesheet`, or add the path to
   `CLAUDE_CODE_PLUGIN_DIRS`. Tests: `claude plugin test .`; checks: `claude plugin validate .`.

@@ -67,8 +67,9 @@ of the ranking until it shows p2kit's lines too.
 | `/ts here [hh:mm]` | the same, on the project of this session's repo |
 | `/ts stop [hh:mm]` | stop; a time corrects a clock left running |
 | `/ts add <name> [<remote> \| here ...]` · `/ts rm <name>` · `/ts list` | manage the project list |
+| `/ts web` | open the browser report (phase 3) |
 
-`stop`, `here`, `add`, `rm`, `list` are reserved: no project may take those names. A time is
+`stop`, `here`, `add`, `rm`, `list`, `web`, `help` are reserved: no project may take those names. A time is
 refused in the future or before the running session's start.
 
 **Status line** — `⏱ anaci 0:42 · today 3:15`: the running session, and today's own time on that
@@ -80,7 +81,8 @@ session shows in all of them. Stopped: no entry. A session running more than 10 
 
 A *Timesheet* tab, opened at session start beside the other mods' panes (and by a bare `/ts`):
 
-- **Header** — the day (`◀` previous, `▶` next and *Today* on a past day), its own and dev totals.
+- **Header** — the day (`◀` previous, `▶` next and *Today* on a past day), its own and dev totals,
+  `🌐` to open the browser report.
 - **One card per project** worked on that day, in the order work started: `●` running (green) or
   logged, `○` development time only; the time range, own time, `dev h:mm`; `▶` start (or switch) and
   `■` stop on today's cards; `▸` opens the sessions.
@@ -99,13 +101,33 @@ lines: the file is read, the other rows are copied verbatim, the result goes to
 `<day>.jsonl.edit`, and a `sh` step moves it over the day file only while the file still has the
 size it had when read; else the day is read again (three tries, then the edit is refused).
 
+## The browser report (phase 3)
+
+A read-only page, `~/.claude/timesheet/report.html`, opened by `/ts web` or the pane's `🌐`. The mod
+writes it then and, once it exists, at each 30 s refresh; the page reloads itself every minute. Start, stop and edits
+stay in the pane and `/ts`: the page has no server and never writes the time log.
+
+- **Data** — every day file, only `source: timesheet` and `source: forge-desk` lines, read as the pane
+  reads them (dev time to the project holding its remote, else the repository's name). Past days are
+  kept in memory and read again only when their size or time changes; today is read at each write. A day
+  file that cannot be read keeps its last reading.
+  The page embeds the days' cards and the week and month rows as JSON (a `file://` page cannot read
+  the day files itself).
+- **Day** — the pane's cards, sessions shown, no buttons.
+- **Week** — Monday to Sunday: a grid of projects × days (by own time, then dev time), own time with dev time beneath it in blue,
+  totals per project and per day.
+- **Month** — own, dev and days worked per project with a bar (same order as the week), then a calendar of daily totals.
+- `◀`/`▶` move by day, week or month, *Today* goes back; the view and period stay in the URL hash
+  (`#week/2026-11-30`; `#week` is the current one), so the minute's reload keeps them. Times are
+  raw `h:mm`, never rounded.
+
 ## Phases
 
 1. **Slash command + status line** — done: the commands above, the status line, `docs/timelog.md` as
    the contract (adapted from p2kit's `pm-schema.md` → Time log, with the `timesheet` source).
 2. **Pane in Claude** — done: the day's cards, start/switch/stop buttons, sessions edited, added
    and deleted, previous/next day.
-3. **Local browser page** — the same day view, plus week and month totals per project.
+3. **Local browser page** — done: the day's cards read-only, week and month totals per project.
 
 Out of scope: p2kit reading this plugin's clock and lines (its own change), per-person recaps in
 the project repos.

@@ -5,7 +5,7 @@ import { appendLines, buildLines, getDay, getMidnight, readDay, SOURCE, toLocalI
 
 const DIR = '.claude/timesheet'
 // Words of the /ts command: no project may take them.
-export const RESERVED = ['stop', 'here', 'add', 'rm', 'list']
+export const RESERVED = ['stop', 'here', 'add', 'rm', 'list', 'web', 'help']
 const NAME = /^[\w.-]+$/
 
 /** A refused request: the message is shown to the user as it is. */

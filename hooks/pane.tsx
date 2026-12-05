@@ -170,7 +170,12 @@ async function showDay($: EngineInterface, value: string): Promise<void> {
 }
 
 /** Draws the pane: the day's header, one card per project, the projects to start. */
-export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>, onChange: () => Promise<void>): Promise<JSX.Element> {
+export async function renderPane(
+  $: EngineInterface,
+  e: RenderInput<'Pane'>,
+  onChange: () => Promise<void>,
+  onOpenReport: () => Promise<void>,
+): Promise<JSX.Element> {
   const elements = $.ui.resolve(e)
   const { Box, Text, Button } = elements
   const view = await read($, snapshot)
@@ -292,7 +297,10 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>, onC
           {!isToday && <Button key="next" variant="secondary" onPress={() => void showDay($, shiftDay(view.day, 1))}>▶</Button>}
           {!isToday && <Button key="today" plain onPress={() => void showDay($, '')}>Today</Button>}
         </Box>
-        <Text dimColor>{`${formatDuration(ownTotal)}${devTotal >= 60 ? ` · dev ${formatDuration(devTotal)}` : ''}`}</Text>
+        <Box flexDirection="row" columnGap={1}>
+          <Text dimColor>{`${formatDuration(ownTotal)}${devTotal >= 60 ? ` · dev ${formatDuration(devTotal)}` : ''}`}</Text>
+          <Button key="browser" variant="secondary" onPress={() => void act($, () => onOpenReport())}>🌐</Button>
+        </Box>
       </Box>
       {message !== '' && <Text key="notice" color="red">{message}</Text>}
       {cards.length === 0 && <Text key="empty" dimColor>Nothing logged on this day.</Text>}
