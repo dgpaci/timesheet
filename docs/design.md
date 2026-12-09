@@ -24,7 +24,7 @@ Everything lives in the home folder, outside any repo.
 client).
 
 **Clock** — `{ "start", "project", "remote" }`. One clock per person, shared by every session:
-it is a file, not `$.store`, so every session's status line, the future browser page and other
+it is a file, not `$.store`, so every session's status line, the browser report and other
 tools see the same clock.
 
 **Time log line** written by this plugin, format unchanged:

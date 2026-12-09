@@ -1,16 +1,22 @@
 # timesheet
 
+[![Documentation Status](https://readthedocs.org/projects/dgpaci-timesheet/badge/?version=latest)](https://dgpaci-timesheet.readthedocs.io/en/latest/)
+
 A Claude Code mod for a personal timesheet. Say which project you start on and when you move to
 another: the clock writes start and end to the local time log `~/.claude/timelog/`, shared with
-forge-desk (which records your Claude development sessions there) and p2kit (which reads it for
-project timesheets). The running project and its time show in the status line of every session.
+[forge-desk](https://github.com/dgpaci/forge-desk) (which records your Claude development sessions
+there) and [p2kit](https://github.com/dgpaci/p2kit) (which reads it for project timesheets). The
+running project and its time show in the status line of every session.
+
+New here? Read the [guide](docs/guide.md): your projects, a worked day, the pane and the browser
+report, with screenshots.
 
 ## Use
 
 ```
-/ts add anaci here          # a project, with this repository's origin
+/ts add webshop here        # a project, with this repository's origin
 /ts add admin               # non-repo work
-/ts anaci                   # start, or switch from the running project
+/ts webshop                 # start, or switch from the running project
 /ts admin 14:30             # switch at a past time today
 /ts here                    # the project of this session's repository
 /ts stop [hh:mm]            # stop
@@ -19,26 +25,79 @@ project timesheets). The running project and its time show in the status line of
 /ts web                     # the report in the browser: day, week, month
 ```
 
-Status line: `⏱ anaci 0:42 · today 3:15`.
+A time is today's `hh:mm`, refused in the future, before the running session's start, or inside
+time already logged. `stop`, `here`, `add`, `rm`, `list`, `web` and `help` cannot be project names.
 
-The *Timesheet* pane, beside the other mods' panes, shows a day as one card per project: time
+**Status line** — `⏱ webshop 0:42 · today 3:15`: the running session, and today's own time on
+that project. Every session reads the clock again every 30 s; after 10 hours the session gets a
+`⚠` (a forgotten clock), never an automatic stop.
+
+**Pane** — *Timesheet*, beside the other mods' panes, shows a day as one card per project: time
 range, own time and Claude development time, `▶`/`■` to start, switch and stop, and the sessions
-of a card to edit, add or delete. `◀`/`▶` move between days.
+of a card to edit (`✎`), add (`+ session`) or delete (`✕`). `◀`/`▶` move between days.
 
-`/ts web`, or the pane's `🌐`, opens a read-only report in the browser: the day's cards, a week
-grid of projects × days and a month summary, own time and Claude development time apart. It
-reloads every minute; edits stay in the pane.
+**Browser report** — `/ts web`, or the pane's `🌐`, opens `~/.claude/timesheet/report.html`: the
+day's cards, a week grid of projects × days and a month summary with a calendar, own time and
+Claude development time apart. It reloads every minute; edits stay in the pane.
 
-## Install while developing
+**Own time and development time** are never added together: own time is the clock, one project at
+a time; development time is forge-desk's lines, where parallel Claude sessions each count in full,
+shown on the project holding their repository.
 
-```
-claude --plugin-dir ~/sviluppo/claude/timesheet
-```
+## Data
 
-or add the path to `CLAUDE_CODE_PLUGIN_DIRS`. Tests: `claude plugin test .`.
+| File | Content |
+|---|---|
+| `~/.claude/timesheet/projects.json` | the project list: names and their remotes |
+| `~/.claude/timesheet/clock.json` | the running clock, absent when stopped |
+| `~/.claude/timesheet/report.html` | the browser report |
+| `~/.claude/timelog/<yyyy-mm-dd>.jsonl` | the shared time log: one interval per line |
+
+The time log is a contract between tools, owned here: [docs/timelog.md](docs/timelog.md). This
+mod appends `source: timesheet` lines and, from the pane, rewrites only those.
 
 ## Docs
 
-- `docs/design.md` — design and phases (1: command and status line; 2: pane with the day's cards;
-  3: browser report).
-- `docs/timelog.md` — the time log contract and its overlap rules.
+- [docs/guide.md](docs/guide.md) — the user guide.
+- [docs/timelog.md](docs/timelog.md) — the time log contract and its overlap rules.
+- [docs/design.md](docs/design.md) — design and phases (1: command and status line; 2: pane with
+  the day's cards; 3: browser report).
+
+Published with MkDocs on Read the Docs (`mkdocs.yml`, `.readthedocs.yaml`). To preview locally:
+
+```bash
+pip install -r docs/requirements.txt && mkdocs serve
+```
+
+The screenshots in `docs/images/` come from fictional data: `docs/demo/render-demo.mts` writes the
+report page, to be captured at `#day`, `#week` and `#month`.
+
+```bash
+npx tsx docs/demo/render-demo.mts /tmp/report-demo.html
+```
+
+## Development
+
+The repository root is the plugin, with no Node dependencies: file I/O goes through the mod
+runtime. Clock and project list: `hooks/clock.ts`; the `/ts` command: `hooks/command.ts`; time log
+files: `hooks/timelog.ts`; status line and totals: `hooks/summary.ts`; pane: `hooks/pane.tsx`,
+with the edit path in `hooks/edit.ts`; browser report: `hooks/report.ts`.
+
+Load it for one session, or in every session by adding the path to `CLAUDE_CODE_PLUGIN_DIRS` in the
+`env` block of `~/.claude/settings.json`:
+
+```bash
+claude --plugin-dir ~/sviluppo/claude/timesheet
+```
+
+```bash
+claude plugin validate .
+```
+
+```bash
+claude plugin test .
+```
+
+## License
+
+MIT

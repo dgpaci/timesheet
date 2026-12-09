@@ -1,0 +1,17 @@
+site_name: timesheet
+site_description: A personal project clock for Claude Code, written to the shared local time log.
+repo_url: https://github.com/dgpaci/timesheet
+edit_uri: edit/main/docs/
+theme:
+  name: readthedocs
+docs_dir: docs
+extra_css:
+  - css/extra.css
+exclude_docs: |
+  requirements.txt
+  demo/
+nav:
+  - Home: index.md
+  - Guide: guide.md
+  - The time log: timelog.md
+  - Design: design.md
