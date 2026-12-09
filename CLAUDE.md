@@ -40,7 +40,7 @@ Softwell repo: Claude attribution in commits and PRs is allowed.
   engine has no `$.fs.remove` (use `rm -f` through `$.process.run`).
 - `$.fs.write` is not atomic: a file another reader polls (the report page) is written by `sh` to a
   temp file and moved over it with `mv`.
-- Docs: user guide `docs/guide.md`, published with MkDocs on Read the Docs (project `dgpaci-timesheet`).
+- Docs: user guide `docs/guide.md`, published with MkDocs on Read the Docs (project `p2kit-timesheet`).
   A change visible to the user updates the guide and the README in the same commit; screenshots are
   re-captured from `docs/demo/render-demo.mts` (fictional data), never from the real time log.
 - Load while developing: `claude --plugin-dir ~/sviluppo/claude/timesheet`, or add the path to

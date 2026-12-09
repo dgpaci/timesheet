@@ -1,6 +1,6 @@
 # timesheet
 
-[![Documentation Status](https://readthedocs.org/projects/dgpaci-timesheet/badge/?version=latest)](https://dgpaci-timesheet.readthedocs.io/en/latest/)
+[![Documentation Status](https://readthedocs.org/projects/p2kit-timesheet/badge/?version=latest)](https://p2kit-timesheet.readthedocs.io/en/latest/)
 
 A Claude Code mod for a personal timesheet. Say which project you start on and when you move to
 another: the clock writes start and end to the local time log `~/.claude/timelog/`, shared with
