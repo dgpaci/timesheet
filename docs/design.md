@@ -53,10 +53,11 @@ tools see the same clock.
 
 This plugin owns the rules (moved from p2kit, `docs/timelog.md`): the user's own time counts
 once — where intervals overlap, declared time beats inferred (manual > clock > others >
-presence), then an issue beats the project, then the latest started; forge-desk lines are
-parallel work, never cut. The pane shows only the clock's lines, which never overlap
-one another (an edit that would is refused), and forge-desk's, which are never cut: it needs none
-of the ranking until it shows p2kit's lines too.
+presence), then an issue beats the project, then the latest started; forge-desk lines are never
+cut by the clock, and a project's overlapping sessions count once (two chats on it, 10:00–10:20 and
+10:10–10:30, make 30 minutes), while different projects each count in full. The pane shows only the
+clock's lines, which never overlap one another (an edit that would is refused), and forge-desk's,
+merged per project: it needs none of the ranking until it shows p2kit's lines too.
 
 ## Commands (phase 1)
 

@@ -142,11 +142,13 @@ The two figures answer different questions and are kept apart everywhere:
 |---|---|---|
 | Comes from | the clock: `/ts` and the pane | forge-desk, one line per active stretch of a Claude session |
 | Means | the time you say you spent on the project | the time Claude sessions were at work in its repositories |
-| Overlaps | never: one clock, one project at a time | parallel sessions each count in full |
+| Overlaps | never: one clock, one project at a time | sessions on one project count once; on different projects, each in full |
 
 A development line goes to the project that holds its repository; a repository in no project
-gets a card of its own under its name, with development time only. So a day's development total
-can exceed the hours of the day, and your own time is never inflated by it.
+gets a card of its own under its name, with development time only. Two chats on the same project,
+10:00–10:20 and 10:10–10:30, make 30 minutes; a chat on another project in the same half hour adds
+its own time beside them. So a day's development total can exceed the hours of the day, and your
+own time is never inflated by it.
 
 ## With forge-desk and p2kit
 

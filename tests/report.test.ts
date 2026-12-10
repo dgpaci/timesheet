@@ -48,6 +48,14 @@ test('development time goes to the project holding its remote, else to the repos
   expect(data.weeks['2026-11-30']?.map(row => row.dev[4])).toEqual([2400, 1200])
 })
 
+test('overlapping sessions of one project count once, sessions of different projects each in full', async () => {
+  // Two chats on anaci 0:00–0:20 and 0:10–0:30 make 30 minutes; p2kit 0:10–0:30 beside them keeps its 20.
+  const data = getReportData({
+    '2026-12-04': read(dev(ANACI, T0, T0 + 20 * MINUTE), dev(ANACI, T0 + 10 * MINUTE, T0 + 30 * MINUTE), dev(ANACI, T0 + 12 * MINUTE, T0 + 15 * MINUTE), dev('github.com/dgpaci/p2kit', T0 + 10 * MINUTE, T0 + 30 * MINUTE)),
+  }, PROJECTS, null, T0 + 60 * MINUTE)
+  expect(data.days['2026-12-04']?.map(card => [card.project, card.devSeconds])).toEqual([['anaci', 1800], ['p2kit', 1200]])
+})
+
 test('a session split at midnight counts on each of its days', async () => {
   const split = buildLines(at(4, 23, 30), at(5, 0, 45), 'anaci', null)
   const data = getReportData(
