@@ -5,7 +5,7 @@ import type { Clock, DaySnapshot, SessionDraft, TimelogLine } from '../types'
 import { findByRemote, findProject, loadProjects, readClock, startClock, stopClock, TimesheetError } from './clock'
 import { addSession, deleteSession, editSession, getLineKey, parseDayTime } from './edit'
 import { formatDuration } from './summary'
-import { DEV_SOURCE, getDay, getMidnight, getRemoteKey, readDay, SOURCE } from './timelog'
+import { DEV_SOURCE, getCoveredSeconds, getDay, getMidnight, getRemoteKey, readDay, SOURCE } from './timelog'
 
 export const PANE = 'timesheet'
 export const TITLE = 'Timesheet'
@@ -63,6 +63,8 @@ export function getCards(view: DaySnapshot): Card[] {
     return found
   }
   const seconds = (line: TimelogLine): number => (Date.parse(line.end) - Date.parse(line.start)) / 1000
+  // A project's overlapping development sessions count once (docs/timelog.md).
+  const dev = new Map<Card, [number, number][]>()
   const lines = [...view.lines].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
   for (const line of lines) {
     if (line.source === SOURCE && line.project) {
@@ -70,9 +72,11 @@ export function getCards(view: DaySnapshot): Card[] {
       target.sessions.push({ key: getLineKey(line), start: line.start, end: line.end, seconds: seconds(line), isRunning: false })
       target.ownSeconds += seconds(line)
     } else if (line.source === DEV_SOURCE && line.remote) {
-      card(findByRemote(view.projects, line.remote)?.name ?? line.remote.split('/').at(-1) ?? line.remote).devSeconds += seconds(line)
+      const target = card(findByRemote(view.projects, line.remote)?.name ?? line.remote.split('/').at(-1) ?? line.remote)
+      dev.set(target, [...(dev.get(target) ?? []), [Date.parse(line.start), Date.parse(line.end)]])
     }
   }
+  for (const [target, intervals] of dev) target.devSeconds = getCoveredSeconds(intervals)
   const running = getRunningSession(view)
   if (running && view.clock) {
     const target = card(view.clock.project)

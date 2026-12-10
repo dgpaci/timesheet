@@ -41,8 +41,8 @@ day's cards, a week grid of projects × days and a month summary with a calendar
 Claude development time apart. It reloads every minute; edits stay in the pane.
 
 **Own time and development time** are never added together: own time is the clock, one project at
-a time; development time is forge-desk's lines, where parallel Claude sessions each count in full,
-shown on the project holding their repository.
+a time; development time is forge-desk's lines, shown on the project holding their repository:
+overlapping Claude sessions on one project count once, sessions on different projects each in full.
 
 ## Data
 

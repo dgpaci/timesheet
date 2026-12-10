@@ -7,7 +7,8 @@ export const TIMELOG_DIR = '.claude/timelog'
 export const SOURCE = 'timesheet'
 // The user's own declared time, the kind p2kit's desk clock writes too.
 export const KIND = 'desk'
-// The development sessions forge-desk records: shown beside the clock, never cut.
+// The development sessions forge-desk records: shown beside the clock, never cut by it; a project's
+// overlapping sessions count once.
 export const DEV_SOURCE = 'forge-desk'
 // Shorter than this, a start and stop is a slip: nothing is written.
 export const MIN_SECONDS = 60
@@ -74,7 +75,20 @@ export function buildLines(start: number, end: number, project: string, remote: 
   return days
 }
 
-export const getTimelogDir = (home: string): string => `${home}/${TIMELOG_DIR}`
+/** The seconds covered by the intervals (ms), each stretch counted once however many intervals overlap it. */
+export function getCoveredSeconds(intervals: [number, number][]): number {
+  let total = 0
+  let reached = -Infinity
+  for (const [from, to] of [...intervals].sort((a, b) => a[0] - b[0])) {
+    if (to <= reached) continue
+    total += to - Math.max(from, reached)
+    reached = to
+  }
+
+  return total / 1000
+}
+
+export const getTimelogDir =(home: string): string => `${home}/${TIMELOG_DIR}`
 
 /** Appends the lines to their day files: one short `cat >>` per day, so concurrent writers never interleave. */
 export async function appendLines($: EngineInterface, home: string, days: Record<string, TimelogLine[]>): Promise<void> {

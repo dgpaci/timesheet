@@ -109,7 +109,8 @@ test('here starts the project of the session repository, and its line carries th
 test('the summary shows own time and the development time forge-desk logged', async ($, on) => {
   const dev = (remote: string, from: number, to: number) =>
     JSON.stringify({ start: toLocalIso(from), end: toLocalIso(to), remote, ref: null, kind: 'dev', source: 'forge-desk' })
-  const day = [dev(ANACI, T0 - 60 * MINUTE, T0 - 30 * MINUTE), dev('github.com/dgpaci/p2kit', T0 - 60 * MINUTE, T0 - 50 * MINUTE)].join('\n')
+  // The second anaci session overlaps the first by 10 minutes: they make 0:30 together, not 0:40.
+  const day = [dev(ANACI, T0 - 60 * MINUTE, T0 - 40 * MINUTE), dev(ANACI, T0 - 50 * MINUTE, T0 - 30 * MINUTE), dev('github.com/dgpaci/p2kit', T0 - 60 * MINUTE, T0 - 50 * MINUTE)].join('\n')
   const { clock } = await setUp(on, $, { ...projects({ name: 'anaci', remotes: [ANACI] }), [DAY_FILE]: day + '\n' })
   await ts($, { args: 'anaci' })
   await clock.set(T0 + 75 * MINUTE)

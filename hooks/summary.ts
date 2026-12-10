@@ -1,7 +1,7 @@
 import type { Clock, Project } from '../types'
 import { findByRemote } from './clock'
 import type { ReadLine } from './timelog'
-import { DEV_SOURCE, getMidnight, SOURCE } from './timelog'
+import { DEV_SOURCE, getCoveredSeconds, getMidnight, SOURCE } from './timelog'
 
 // A session longer than this is likely a clock left running: the status line says so.
 export const LONG_SESSION_SECONDS = 10 * 3600
@@ -29,17 +29,18 @@ export function getOwnTotals(lines: ReadLine[], clock: Clock | undefined, now: n
 
 /**
  * Today's development time per project, from forge-desk's lines: a line goes to the project holding its remote, or
- * stays under the repository's name. Parallel sessions each count in full, as the time log's rules say.
+ * stays under the repository's name. A project's overlapping sessions count once; different projects each in full,
+ * as the time log's rules say.
  */
 export function getDevTotals(lines: ReadLine[], projects: Project[]): Map<string, number> {
-  const totals = new Map<string, number>()
+  const intervals = new Map<string, [number, number][]>()
   for (const line of lines) {
     if (line.source !== DEV_SOURCE || !line.remote) continue
     const name = findByRemote(projects, line.remote)?.name ?? line.remote.split('/').at(-1) ?? line.remote
-    totals.set(name, (totals.get(name) ?? 0) + (line.to - line.from) / 1000)
+    intervals.set(name, [...(intervals.get(name) ?? []), [line.from, line.to]])
   }
 
-  return totals
+  return new Map([...intervals].map(([name, list]) => [name, getCoveredSeconds(list)]))
 }
 
 /** The status line entry: `⏱ anaci 0:42 · today 3:15`, with ⚠ on a session that ran too long. */

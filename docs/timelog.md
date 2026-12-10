@@ -63,11 +63,14 @@ The user's own time counts once. Where intervals overlap, each stretch goes to o
 2. then an interval on an issue before one on the project;
 3. then the latest started.
 
-A Claude session (`source: forge-desk`) is never cut: parallel sessions are parallel work, so
-each counts in full on its project and issue, beside the user's own time and beside each other.
-A day's total can therefore exceed its elapsed hours.
+A Claude session (`source: forge-desk`) is never cut by the user's own time: it counts beside it.
+Sessions on the same project count once — where they overlap, the stretch is counted a single time
+(chats on it from 10:00 to 10:20 and from 10:10 to 10:30 make 30 minutes, not 40). Sessions on
+different projects are parallel work: each counts in full on its own project, so a day's total
+can exceed its elapsed hours. A reader that has no project list takes the `remote` as the project.
 
 p2kit applies these rules today (`server/timelog.py`, `resolve_day`), and ranks `timesheet` with
 the "any other source" group until it adopts this document. This plugin's views show only the
 clock's lines, which never overlap one another (the pane refuses an edit that would), beside
-forge-desk's, which are never cut: they need the ranking only once they show p2kit's lines.
+forge-desk's, merged per project as above: they need the ranking only once they show p2kit's lines.
+p2kit still sums a project's overlapping sessions until it adopts this rule.
