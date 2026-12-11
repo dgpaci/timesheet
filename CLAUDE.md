@@ -43,5 +43,8 @@ Softwell repo: Claude attribution in commits and PRs is allowed.
 - Docs: user guide `docs/guide.md`, published with MkDocs on Read the Docs (project `p2kit-timesheet`).
   A change visible to the user updates the guide and the README in the same commit; screenshots are
   re-captured from `docs/demo/render-demo.mts` (fictional data), never from the real time log.
+- Desktop app: `artifact/index.html`, the artifact `89914df3-7fff-493c-b5be-bce8e2704a1e`
+  (see `docs/design.md`). A change to how `hooks/report.ts` or `hooks/pane.tsx` reads the log is
+  ported there and republished; never publish a version with time log data inside it.
 - Load while developing: `claude --plugin-dir ~/sviluppo/claude/timesheet`, or add the path to
   `CLAUDE_CODE_PLUGIN_DIRS`. Tests: `claude plugin test .`; checks: `claude plugin validate .`.

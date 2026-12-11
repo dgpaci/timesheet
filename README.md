@@ -40,6 +40,11 @@ of a card to edit (`✎`), add (`+ session`) or delete (`✕`). `◀`/`▶` move
 day's cards, a week grid of projects × days and a month summary with a calendar, own time and
 Claude development time apart. It reloads every minute; edits stay in the pane.
 
+**Desktop app** — the same three views as a Claude artifact installed as an app from the Claude
+desktop app ([Timesheet](https://claude.ai/artifact/HzGj4qTXcDij2uZNCaqaDK), private to its owner).
+It reads the time log itself every 30 s, so it stays current with no Claude Code session open, and
+puts the running project and today's total in the macOS menu bar. Source: `artifact/index.html`.
+
 **Own time and development time** are never added together: own time is the clock, one project at
 a time; development time is forge-desk's lines, shown on the project holding their repository:
 overlapping Claude sessions on one project count once, sessions on different projects each in full.
@@ -81,7 +86,8 @@ npx tsx docs/demo/render-demo.mts /tmp/report-demo.html
 The repository root is the plugin, with no Node dependencies: file I/O goes through the mod
 runtime. Clock and project list: `hooks/clock.ts`; the `/ts` command: `hooks/command.ts`; time log
 files: `hooks/timelog.ts`; status line and totals: `hooks/summary.ts`; pane: `hooks/pane.tsx`,
-with the edit path in `hooks/edit.ts`; browser report: `hooks/report.ts`.
+with the edit path in `hooks/edit.ts`; browser report: `hooks/report.ts`; desktop app:
+`artifact/index.html`, a port of the report that reads the files itself (keep the two in step).
 
 Load it for one session, or in every session by adding the path to `CLAUDE_CODE_PLUGIN_DIRS` in the
 `env` block of `~/.claude/settings.json`:

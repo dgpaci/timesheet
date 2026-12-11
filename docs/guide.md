@@ -134,6 +134,17 @@ calendar of the daily totals.
 address (`#week/2026-11-30`), so a bookmark opens it again. Times are shown as they are, in
 `h:mm`, never rounded.
 
+### As a desktop app
+
+The same report exists as a Claude artifact that installs as an app: open
+[Timesheet](https://claude.ai/artifact/HzGj4qTXcDij2uZNCaqaDK) in the Claude desktop app and choose
+*Install as app*. On first launch it asks for file access (*Allow reading*): it reads
+`~/.claude/timelog` and `~/.claude/timesheet` and writes nothing. Unlike `report.html` it reads the
+files itself every 30 s, so it is current even with no Claude Code session running, and a menu bar
+item shows the running project (`● webshop 2:15`) or today's own time, with today's projects in its
+menu. In a browser it only offers to install: a web page cannot read your disk. The data never
+leaves your Mac; the artifact holds only the page.
+
 ## Own time and development time
 
 The two figures answer different questions and are kept apart everywhere:

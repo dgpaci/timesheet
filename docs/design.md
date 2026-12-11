@@ -122,6 +122,17 @@ stay in the pane and `/ts`: the page has no server and never writes the time log
   (`#week/2026-11-30`; `#week` is the current one), so the minute's reload keeps them. Times are
   raw `h:mm`, never rounded.
 
+## The desktop app
+
+`artifact/index.html`, published as the Claude artifact *Timesheet*
+(`89914df3-7fff-493c-b5be-bce8e2704a1e`, capability `desktop`, permissions `full-access` and
+`menu-bar`). Installed from the Claude desktop app, it reads the same files with `desktop.fs` every
+30 s and draws the report's three views; the menu bar item shows the running clock or today's own
+time. It is a second reader of `docs/timelog.md`: it ports `parseDay`, `getCards` and the period
+rows of `hooks/report.ts`, so a change to how the report reads the log changes both. The view is in
+the hash as `#week-2026-11-30` (artifact hashes take no `/`). Never embeds data: a published
+version holds only the page. Republish with `publish_files` from the file, slug above.
+
 ## Phases
 
 1. **Slash command + status line** — done: the commands above, the status line, `docs/timelog.md` as

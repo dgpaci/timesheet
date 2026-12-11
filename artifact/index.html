@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timesheet</title>
+<meta name="claude:search" content="A personal timesheet viewer that runs as a desktop app: it reads the local time log and shows the day's projects with their sessions, a week grid of projects by day and a month summary with a calendar. Own time from the clock sits beside development time from Claude sessions. A menu bar item shows the running project and today's total.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "menu-bar"]}</script>
+<style>
+/* VOICE: a quiet working tool, the same face as the mod's browser report.
+   IDEA: a punch-clock ledger read straight off the disk.
+   PICTURE: the day's cards, the week grid, the month bars and calendar.
+   COLOUR and TYPE: stone neutrals, cyan for development time, green for the running clock; system sans.
+   LAYOUT: sticky bar (title, views, period, totals), one column of content below. */
+:root { color-scheme: light dark; --bg: #fafaf9; --fg: #1c1917; --muted: #78716c; --line: #e7e5e4; --card: #fff; --own: #1c1917; --dev: #0e7490; --run: #15803d; --tint: #ecfeff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --bg: #1c1917; --fg: #f5f5f4; --muted: #a8a29e; --line: #44403c; --card: #292524; --own: #f5f5f4; --dev: #67e8f9; --run: #4ade80; --tint: #164e63; } }
+:root[data-theme=dark] { color-scheme: dark; --bg: #1c1917; --fg: #f5f5f4; --muted: #a8a29e; --line: #44403c; --card: #292524; --own: #f5f5f4; --dev: #67e8f9; --run: #4ade80; --tint: #164e63; }
+:root[data-theme=light] { color-scheme: light; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); overflow-x: clip; }
+.top { position: sticky; top: 0; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; z-index: 1; }
+body.app .top { padding-left: 84px; app-region: drag; -webkit-app-region: drag; }
+body.app .top button { app-region: no-drag; -webkit-app-region: no-drag; }
+h1 { font-size: 16px; margin: 0 8px 0 0; }
+button { font: inherit; color: var(--fg); cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--dev); outline-offset: 2px; }
+.tabs { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.tabs button { border: 0; background: transparent; padding: 5px 14px; }
+.tabs button.on { background: var(--fg); color: var(--bg); }
+.nav { display: flex; align-items: center; gap: 6px; }
+.nav button { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 3px 9px; }
+.nav button:disabled { opacity: .35; cursor: default; }
+.nav .label { font-weight: 600; min-width: 190px; text-align: center; }
+.nav .plain { border: 0; background: none; color: var(--dev); }
+.total { margin-left: auto; color: var(--muted); white-space: nowrap; }
+.total b { color: var(--fg); }
+.dev { color: var(--dev); }
+.stamp { color: var(--muted); font-size: 12px; }
+main { padding: 20px 24px; max-width: 1100px; }
+.caption { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+.empty-note { color: var(--muted); }
+.warn { color: #b45309; font-size: 13px; margin: 0 0 12px; }
+.cards { display: grid; gap: 10px; max-width: 640px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+.card .head { display: flex; align-items: baseline; gap: 10px; }
+.card .name { font-weight: 600; flex: 1; overflow-wrap: anywhere; }
+.card .range { color: var(--muted); white-space: nowrap; }
+.dot { color: var(--muted); } .dot.run { color: var(--run); }
+.sessions { margin: 6px 0 0 20px; display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: 18px; color: var(--muted); }
+.sessions .run { color: var(--run); }
+.note { margin: 6px 0 0 20px; color: var(--muted); font-style: italic; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+th, td { padding: 7px 12px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 12px; }
+th:first-child, td:first-child { text-align: left; }
+td .d { display: block; font-size: 12px; color: var(--dev); }
+td.none { color: var(--line); }
+td.today.none { color: var(--muted); }
+th.today { color: var(--fg); background: var(--tint); }
+td.today { background: color-mix(in srgb, var(--tint) 45%, transparent); }
+tr.sum td { font-weight: 600; border-bottom: 0; }
+td.tot { border-left: 1px solid var(--line); font-weight: 600; }
+.bar { width: 180px; text-align: left; }
+.bar i { display: inline-block; height: 8px; border-radius: 4px; vertical-align: middle; }
+.bar i.o { background: var(--own); } .bar i.v { background: var(--dev); margin-left: 2px; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 760px; margin-top: 22px; }
+.cal .h { color: var(--muted); font-size: 12px; text-align: center; }
+.cal .c { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-height: 58px; }
+.cal .c.out { visibility: hidden; }
+.cal .c.today { outline: 2px solid var(--dev); }
+.cal .n { font-size: 11px; color: var(--muted); }
+.cal .o { font-weight: 600; }
+.cal .v { font-size: 12px; color: var(--dev); }
+.legend { margin-top: 14px; color: var(--muted); font-size: 12px; display: flex; gap: 16px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
+.gate { max-width: 520px; margin: 12vh auto 0; padding: 0 24px; text-align: center; }
+.gate h2 { font-size: 22px; margin: 0 0 8px; }
+.gate p { color: var(--muted); margin: 0 0 18px; }
+.gate button { border: 0; background: var(--fg); color: var(--bg); border-radius: 8px; padding: 11px 20px; min-height: 44px; }
+@media (max-width: 600px) { .top { padding: 10px 14px; gap: 10px; } main { padding: 14px; } .nav .label { min-width: 0; } .total { margin-left: 0; } table { font-size: 13px; } th, td { padding: 6px 8px; } }
+</style>
+</head>
+<body>
+<div class="top" id="top"><h1>Timesheet</h1></div>
+<main id="main"><p class="empty-note">Loading…</p></main>
+<script>
+{
+// The time log (docs/timelog.md) and the clock's files, read as the mod's pane and report read them.
+const TIMELOG = '~/.claude/timelog'
+const TIMESHEET = '~/.claude/timesheet'
+const SOURCE = 'timesheet'
+const DEV_SOURCE = 'forge-desk'
+const DAY_FILE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/
+const REFRESH_MS = 30 * 1000
+const WINDOW = { titleBarStyle: 'hiddenInset', dragHeight: 48, width: 1040, height: 740, minWidth: 560, minHeight: 420 }
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const VIEWS = ['day', 'week', 'month']
+const MINUTE = 60
+const pad = n => String(n).padStart(2, '0')
+const parse = day => new Date(day + 'T12:00:00')
+const format = at => at.getFullYear() + '-' + pad(at.getMonth() + 1) + '-' + pad(at.getDate())
+const getDay = ms => format(new Date(ms))
+const midnight = ms => { const at = new Date(ms); at.setHours(0, 0, 0, 0); return at.getTime() }
+const shift = (day, days) => { const at = parse(day); at.setDate(at.getDate() + days); return format(at) }
+const monday = day => shift(day, -((parse(day).getDay() + 6) % 7))
+const shiftMonth = (month, months) => { const at = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + months, 1); return at.getFullYear() + '-' + pad(at.getMonth() + 1) }
+const weekDays = start => [0, 1, 2, 3, 4, 5, 6].map(n => shift(start, n))
+const monthDays = month => { const days = []; for (let day = month + '-01'; day.startsWith(month); day = shift(day, 1)) days.push(day); return days }
+const duration = seconds => { const minutes = Math.floor(seconds / 60); return Math.floor(minutes / 60) + ':' + pad(minutes % 60) }
+const short = day => { const at = parse(day); return WEEKDAYS[at.getDay()] + ' ' + at.getDate() + ' ' + MONTHS[at.getMonth()].slice(0, 3) }
+const long = day => short(day) + ' ' + parse(day).getFullYear()
+const hhmm = iso => iso.slice(11, 16)
+const clockTime = ms => { const at = new Date(ms); return pad(at.getHours()) + ':' + pad(at.getMinutes()) }
+const sum = list => list.reduce((total, n) => total + n, 0)
+
+let desktop = null
+let fs = null
+// What the files said at the last read: lines by day, past days cached by size and time.
+const state = { now: Date.now(), today: getDay(Date.now()), projects: [], clock: null, lines: {}, cards: {}, problem: '' }
+const pastDays = new Map()
+
+function h(tag, className, ...children) {
+  const element = document.createElement(tag)
+  if (className) element.className = className
+  for (const child of children) if (child !== null && child !== undefined && child !== false) element.append(child)
+  return element
+}
+
+// ---------------------------------------------------------------- reading the files
+
+async function readJson(path) {
+  try { return JSON.parse(await fs.readFile(path, 'utf8')) } catch { return undefined }
+}
+
+async function loadProjects() {
+  const list = await readJson(TIMESHEET + '/projects.json')
+  return Array.isArray(list?.projects)
+    ? list.projects.filter(one => typeof one?.name === 'string').map(one => ({ name: one.name, remotes: Array.isArray(one.remotes) ? one.remotes : [] }))
+    : []
+}
+
+async function readClock() {
+  const clock = await readJson(TIMESHEET + '/clock.json')
+  return clock && typeof clock.start === 'string' && typeof clock.project === 'string' && Number.isFinite(Date.parse(clock.start)) ? clock : null
+}
+
+// A day's clock and forge-desk lines that read; a broken line is another tool's to fix.
+function parseDay(text) {
+  const lines = []
+  for (const row of text.split('\n')) {
+    if (!row.trim()) continue
+    try {
+      const line = JSON.parse(row)
+      const from = Date.parse(line.start)
+      const to = Date.parse(line.end)
+      if ((line.source === SOURCE || line.source === DEV_SOURCE) && Number.isFinite(from) && Number.isFinite(to) && to > from) lines.push({ ...line, from, to })
+    } catch {}
+  }
+  return lines
+}
+
+// Every day file; past days are read again only when their size or time changed, today always.
+async function readAllDays(today) {
+  let entries
+  try { entries = await fs.readdir(TIMELOG) } catch (error) {
+    if (String(error.message).startsWith('ENOENT')) return {}
+    throw error
+  }
+  const days = {}
+  for (const entry of entries) {
+    const day = DAY_FILE.exec(entry.name)?.[1]
+    if (!day || !entry.isFile) continue
+    const path = TIMELOG + '/' + entry.name
+    const cached = pastDays.get(day)
+    const stats = await fs.stat(path).catch(() => null)
+    if (day !== today && stats && cached?.size === stats.size && cached.mtimeMs === stats.mtimeMs) { days[day] = cached.lines; continue }
+    const text = await fs.readFile(path, 'utf8').catch(() => undefined)
+    if (text === undefined) { if (cached) days[day] = cached.lines; continue }
+    const lines = parseDay(text)
+    if (stats) pastDays.set(day, { size: stats.size, mtimeMs: stats.mtimeMs, lines })
+    days[day] = lines
+  }
+  return days
+}
+
+// Seconds covered by the intervals, each stretch once: a project's overlapping Claude sessions count once.
+function coveredSeconds(intervals) {
+  let total = 0
+  let reached = -Infinity
+  for (const [from, to] of [...intervals].sort((a, b) => a[0] - b[0])) {
+    if (to <= reached) continue
+    total += to - Math.max(from, reached)
+    reached = to
+  }
+  return total / 1000
+}
+
+// The day's cards, in the order work started on them: the clock's lines, the running session, dev time beside.
+function getCards(day, lines) {
+  const cards = new Map()
+  const card = project => { const found = cards.get(project) ?? { project, sessions: [], ownSeconds: 0, devSeconds: 0, isRunning: false }; cards.set(project, found); return found }
+  const dev = new Map()
+  for (const line of [...lines].sort((a, b) => a.from - b.from)) {
+    if (line.source === SOURCE && line.project) {
+      const target = card(line.project)
+      target.sessions.push({ start: line.start, end: line.end, seconds: (line.to - line.from) / 1000, isRunning: false })
+      target.ownSeconds += (line.to - line.from) / 1000
+    } else if (line.source === DEV_SOURCE && line.remote) {
+      const owner = state.projects.find(one => one.remotes.includes(line.remote))
+      const target = card(owner?.name ?? line.remote.split('/').at(-1) ?? line.remote)
+      dev.set(target, [...(dev.get(target) ?? []), [line.from, line.to]])
+    }
+  }
+  for (const [target, intervals] of dev) target.devSeconds = coveredSeconds(intervals)
+  const clock = state.clock
+  if (clock && day === state.today) {
+    const from = Math.max(Date.parse(clock.start), midnight(state.now))
+    const target = card(clock.project)
+    const seconds = Math.max(0, state.now - from) / 1000
+    target.sessions.push({ start: clock.start, end: '', seconds, isRunning: true })
+    target.ownSeconds += seconds
+    target.isRunning = true
+  }
+  return [...cards.values()]
+}
+
+// One project's time over a period, a project with less than a minute left out; by own time, then dev time.
+function periodRows(days) {
+  const rows = new Map()
+  days.forEach((day, index) => {
+    for (const card of state.cards[day] ?? []) {
+      const row = rows.get(card.project) ?? { project: card.project, own: days.map(() => 0), dev: days.map(() => 0) }
+      row.own[index] += card.ownSeconds
+      row.dev[index] += card.devSeconds
+      rows.set(card.project, row)
+    }
+  })
+  return [...rows.values()].filter(row => sum(row.own) + sum(row.dev) >= 60).sort((a, b) => sum(b.own) - sum(a.own) || sum(b.dev) - sum(a.dev))
+}
+
+async function load() {
+  state.now = Date.now()
+  state.today = getDay(state.now)
+  try {
+    const [lines, projects, clock] = await Promise.all([readAllDays(state.today), loadProjects(), readClock()])
+    Object.assign(state, { lines, projects, clock, problem: '' })
+  } catch (error) {
+    state.problem = 'The time log could not be read: ' + error.message
+  }
+  state.cards = {}
+  for (const day of new Set([...Object.keys(state.lines), state.today])) {
+    const cards = getCards(day, state.lines[day] ?? [])
+    if (cards.length) state.cards[day] = cards
+  }
+  draw()
+  updateTray()
+}
+
+// ---------------------------------------------------------------- drawing
+
+function getState() {
+  const match = /^(day|week|month)(?:-(\d{4}-\d{2}(?:-\d{2})?))?$/.exec(location.hash.slice(1))
+  return match ? { view: match[1], key: match[2] || '' } : { view: 'day', key: '' }
+}
+const current = view => view === 'day' ? state.today : view === 'week' ? monday(state.today) : state.today.slice(0, 7)
+const go = (view, key) => { location.hash = view + (key && key !== current(view) ? '-' + key : '') }
+function move(view, key, step) {
+  go(view, view === 'day' ? shift(key, step) : view === 'week' ? shift(key, 7 * step) : shiftMonth(key, step))
+}
+
+const totals = (own, dev) => [h('b', '', duration(own)), dev >= MINUTE ? h('span', 'dev', ' · dev ' + duration(dev)) : '']
+
+function drawDay(key) {
+  const cards = state.cards[key] || []
+  const body = h('div', '', h('p', 'caption', 'Own time per project, as the pane shows it — read-only: start, stop and edits stay in the pane and /ts.'))
+  if (!cards.length) body.append(h('p', 'empty-note', 'Nothing logged on this day.'))
+  const list = h('div', 'cards')
+  for (const card of cards) {
+    const first = card.sessions[0]
+    const last = card.sessions[card.sessions.length - 1]
+    const range = first ? hhmm(first.start) + '–' + (last.isRunning ? 'now' : hhmm(last.end)) : ''
+    const head = h('div', 'head',
+      h('span', card.isRunning ? 'dot run' : 'dot', card.sessions.length ? '●' : '○'),
+      h('span', 'name', card.project),
+      h('span', 'range', range),
+      card.ownSeconds > 0 ? h('span', '', duration(card.ownSeconds)) : null,
+      card.devSeconds >= MINUTE ? h('span', 'dev', 'dev ' + duration(card.devSeconds)) : null)
+    const sessions = card.sessions.length
+      ? h('div', 'sessions', ...card.sessions.flatMap(one => [
+        h('span', '', hhmm(one.start) + '–' + (one.isRunning ? 'now' : hhmm(one.end))),
+        h('span', one.isRunning ? 'run' : '', duration(one.seconds)),
+      ]))
+      : h('div', 'note', 'Development time only: no clock session.')
+    list.append(h('div', 'card', head, sessions))
+  }
+  body.append(list)
+  return { label: (key === state.today ? 'Today · ' : '') + long(key), body, own: sum(cards.map(card => card.ownSeconds)), dev: sum(cards.map(card => card.devSeconds)) }
+}
+
+function cell(own, dev, className) {
+  if (own < MINUTE && dev < MINUTE) return h('td', (className + ' none').trim(), '·')
+  return h('td', className, own >= MINUTE ? duration(own) : ' ', dev >= MINUTE ? h('span', 'd', duration(dev)) : null)
+}
+
+function drawWeek(key) {
+  const days = weekDays(key)
+  const rows = periodRows(days)
+  const isToday = day => day === state.today ? 'today' : ''
+  const table = h('table', '', h('tr', '', h('th', '', 'Project'), ...days.map(day => h('th', isToday(day), short(day).slice(0, -4))), h('th', '', 'Week')))
+  for (const row of rows) table.append(h('tr', '', h('td', '', row.project), ...days.map((day, i) => cell(row.own[i], row.dev[i], isToday(day))), cell(sum(row.own), sum(row.dev), 'tot')))
+  const own = days.map((_, i) => sum(rows.map(row => row.own[i])))
+  const dev = days.map((_, i) => sum(rows.map(row => row.dev[i])))
+  if (rows.length) table.append(h('tr', 'sum', h('td', '', 'Total'), ...days.map((day, i) => cell(own[i], dev[i], isToday(day))), cell(sum(own), sum(dev), 'tot')))
+  const body = h('div', '', h('p', 'caption', 'Own time per project and day; development time (Claude sessions) beneath it, in blue.'), rows.length ? h('div', 'scroll', table) : h('p', 'empty-note', 'Nothing logged in this week.'))
+  const end = days[6]
+  return { label: short(key) + ' – ' + short(end) + ' ' + parse(end).getFullYear(), body, own: sum(own), dev: sum(dev) }
+}
+
+function drawMonth(key) {
+  const days = monthDays(key)
+  const rows = periodRows(days)
+  const own = days.map((_, i) => sum(rows.map(row => row.own[i])))
+  const dev = days.map((_, i) => sum(rows.map(row => row.dev[i])))
+  const busy = (ownList, devList) => ownList.filter((seconds, i) => seconds + devList[i] >= MINUTE).length
+  const widest = Math.max(1, ...rows.map(row => sum(row.own) + sum(row.dev)))
+  const width = seconds => Math.round(180 * seconds / widest) + 'px'
+  const table = h('table', '', h('tr', '', h('th', '', 'Project'), h('th', '', 'Own'), h('th', '', 'Dev'), h('th', '', 'Days'), h('th', 'bar', '')))
+  for (const row of rows) {
+    const bar = h('td', 'bar')
+    if (sum(row.own) >= MINUTE) { const i = h('i', 'o'); i.style.width = width(sum(row.own)); bar.append(i) }
+    if (sum(row.dev) >= MINUTE) { const i = h('i', 'v'); i.style.width = width(sum(row.dev)); bar.append(i) }
+    table.append(h('tr', '', h('td', '', row.project), h('td', '', sum(row.own) >= MINUTE ? duration(sum(row.own)) : ''), h('td', 'dev', sum(row.dev) >= MINUTE ? duration(sum(row.dev)) : ''), h('td', '', String(busy(row.own, row.dev))), bar))
+  }
+  if (rows.length) table.append(h('tr', 'sum', h('td', '', 'Total'), h('td', '', duration(sum(own))), h('td', 'dev', sum(dev) >= MINUTE ? duration(sum(dev)) : ''), h('td', '', String(busy(own, dev))), h('td', '', '')))
+  const calendar = h('div', 'cal', ...['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(name => h('div', 'h', name)))
+  for (let n = (parse(days[0]).getDay() + 6) % 7; n > 0; n--) calendar.append(h('div', 'c out'))
+  days.forEach((day, i) => calendar.append(h('div', day === state.today ? 'c today' : 'c',
+    h('div', 'n', String(parse(day).getDate())),
+    own[i] >= MINUTE ? h('div', 'o', duration(own[i])) : null,
+    dev[i] >= MINUTE ? h('div', 'v', 'dev ' + duration(dev[i])) : null)))
+  const swatch = color => { const i = h('i', ''); i.style.background = color; return i }
+  const legend = h('div', 'legend', h('span', '', swatch('var(--own)'), 'own time (the clock)'), h('span', '', swatch('var(--dev)'), 'development time (Claude sessions)'))
+  const label = MONTHS[Number(key.slice(5, 7)) - 1] + ' ' + key.slice(0, 4)
+  const body = h('div', '', h('p', 'caption', label + ' — totals per project, then the days of the month.'), rows.length ? h('div', 'scroll', table) : h('p', 'empty-note', 'Nothing logged in this month.'), calendar, legend)
+  return { label, body, own: sum(own), dev: sum(dev) }
+}
+
+function draw() {
+  const { view, key: asked } = getState()
+  const key = asked || current(view)
+  const shown = view === 'day' ? drawDay(key) : view === 'week' ? drawWeek(key) : drawMonth(key)
+  const isCurrent = key === current(view)
+  const tabs = h('div', 'tabs', ...VIEWS.map(one => {
+    const button = h('button', one === view ? 'on' : '', one[0].toUpperCase() + one.slice(1))
+    button.onclick = () => go(one, '')
+    return button
+  }))
+  const previous = h('button', '', '◀')
+  previous.setAttribute('aria-label', 'Previous ' + view)
+  previous.onclick = () => move(view, key, -1)
+  const next = h('button', '', '▶')
+  next.setAttribute('aria-label', 'Next ' + view)
+  next.disabled = isCurrent
+  next.onclick = () => move(view, key, 1)
+  const today = h('button', 'plain', 'Today')
+  today.onclick = () => go(view, '')
+  const nav = h('div', 'nav', previous, h('span', 'label', shown.label), next, isCurrent ? null : today)
+  document.getElementById('top').replaceChildren(h('h1', '', 'Timesheet'), tabs, nav,
+    h('div', 'total', ...totals(shown.own, shown.dev)),
+    h('div', 'stamp', 'read ' + clockTime(state.now) + ' · every 30 s'))
+  document.getElementById('main').replaceChildren(...(state.problem ? [h('p', 'warn', state.problem)] : []), shown.body)
+}
+
+// ---------------------------------------------------------------- the desktop app
+
+// The menu bar item: the running project and its time, else today's own total; today's cards in its menu.
+async function updateTray() {
+  if (!desktop?.tray || state.menuBar !== 'granted') return
+  const cards = state.cards[state.today] ?? []
+  const running = cards.find(card => card.isRunning)
+  const name = running ? (running.project.length > 18 ? running.project.slice(0, 17) + '…' : running.project) : ''
+  const own = sum(cards.map(card => card.ownSeconds))
+  const title = running ? '● ' + name + ' ' + duration(running.ownSeconds) : own >= MINUTE ? duration(own) : 'Timesheet'
+  const menu = [
+    ...cards.map(card => ({ label: card.project + '   ' + duration(card.ownSeconds) + (card.devSeconds >= MINUTE ? '  · dev ' + duration(card.devSeconds) : ''), enabled: false })),
+    ...(cards.length ? [{ type: 'separator' }] : [{ label: 'Nothing logged today', enabled: false }, { type: 'separator' }]),
+    { label: 'Open Timesheet', click: () => { desktop.window.show().catch(() => {}) } },
+  ]
+  await desktop.tray.set({ title, toolTip: running ? 'Clock running on ' + running.project : 'Today: ' + duration(own), menu }).catch(() => {})
+}
+
+function drawIcon() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 256
+  const g = canvas.getContext('2d')
+  g.fillStyle = '#1c1917'
+  g.beginPath(); g.roundRect(20, 20, 216, 216, 50); g.fill()
+  g.lineCap = 'round'
+  g.strokeStyle = '#67e8f9'; g.lineWidth = 16
+  g.beginPath(); g.arc(128, 128, 70, -Math.PI / 2, Math.PI * 1.1); g.stroke()
+  g.strokeStyle = '#4ade80'
+  g.beginPath(); g.arc(128, 128, 70, Math.PI * 1.1, Math.PI * 1.5); g.stroke()
+  g.strokeStyle = '#f5f5f4'; g.lineWidth = 14
+  g.beginPath(); g.moveTo(128, 128); g.lineTo(128, 86); g.moveTo(128, 128); g.lineTo(158, 146); g.stroke()
+  return canvas.toDataURL('image/png')
+}
+
+function gate(title, text, label, action) {
+  const box = h('div', 'gate', h('h2', '', title), h('p', '', text))
+  if (label) { const button = h('button', '', label); button.onclick = action; box.append(button) }
+  document.getElementById('main').replaceChildren(box)
+}
+
+// Outside its own window the page has no files: offer to install or open the app.
+async function offerInstall() {
+  const offer = installState => {
+    if (installState === 'opened' || installState === 'cancelled') return
+    const open = installState === 'installed' && desktop.install.open
+    if (open || installState === 'available') {
+      gate('Timesheet runs as a desktop app', 'It reads your local time log (~/.claude/timelog) straight from the disk, so it opens only in its own window from the Claude desktop app.',
+        open ? 'Open app' : 'Install as app', () => desktop.install[open ? 'open' : 'request']().then(offer, () => {}))
+    } else {
+      gate('Timesheet runs as a desktop app', 'Install it from the Claude desktop app (Install as app in the artifact menu), then open it from your apps: it reads your local time log, which a browser page cannot reach.')
+    }
+  }
+  offer(await desktop?.install.state().catch(() => 'unavailable'))
+}
+
+async function begin() {
+  state.menuBar = await desktop.permissions.state('menu-bar').catch(() => 'unavailable')
+  await load()
+  setInterval(load, REFRESH_MS)
+}
+
+// Files need full access, asked on a click: the first run shows one button, later runs go straight in.
+async function askAccess() {
+  const access = await desktop.permissions.state('full-access').catch(() => 'unavailable')
+  if (access === 'granted') return begin()
+  if (access === 'prompt') {
+    return gate('Read your time log', 'Timesheet reads ~/.claude/timelog and ~/.claude/timesheet to draw your days. It only reads: start, stop and edits stay in the pane and /ts.', 'Allow reading', () =>
+      desktop.permissions.request(['full-access', 'menu-bar']).then(() => askAccess(), error => gate('Read your time log', 'The request failed: ' + error.message, 'Try again', askAccess)))
+  }
+  if (access === 'denied') {
+    return gate('No access to your files', 'Without it Timesheet has nothing to show. You can turn it on in the app\'s permissions.', 'Permissions…', () => desktop.permissions.manage().then(askAccess, () => {}))
+  }
+  gate('Waiting for access', 'File access is not available in this window yet: the app may still be signing in, or another organization is selected in the Claude desktop app.', 'Try again', askAccess)
+}
+
+window.addEventListener('hashchange', draw)
+
+;(async () => {
+  desktop = typeof claude === 'undefined' ? null : await claude.use('desktop').catch(() => null)
+  if (!desktop?.fs) return offerInstall()
+  fs = desktop.fs
+  document.body.classList.add('app')
+  desktop.app.dock.setIcon(drawIcon()).catch(() => {})
+  await desktop.window.setOptions(WINDOW).catch(() => {})
+  await askAccess()
+})()
+}
+</script>
+</body>
+</html>
