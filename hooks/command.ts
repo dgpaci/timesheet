@@ -1,6 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 
 import type { Project } from '../types'
+import { openApp } from './app'
 import { addProject, findByRemote, findProject, loadProjects, readClock, removeProject, startClock, stopClock, TimesheetError } from './clock'
 import { openReport } from './report'
 import { formatDuration, getSummaryText } from './summary'
@@ -12,6 +13,7 @@ export const USAGE = [
   "/ts here [hh:mm] — the same, on this repository's project",
   '/ts stop [hh:mm] — stop the clock',
   '/ts web — the report in the browser: day, week, month',
+  '/ts app — the Timesheet desktop app (install it with /timesheet:ts-app)',
   '/ts add <name> [<remote>|here ...] · /ts rm <name> · /ts list — the projects',
 ].join('\n')
 
@@ -81,6 +83,8 @@ export async function runCommand($: EngineInterface, args: string): Promise<stri
       case 'web':
         await openReport($)
         return 'Opened the timesheet report in the browser.'
+      case 'app':
+        return await openApp($)
       case 'here':
         return await start($, home, await getHereProject($, projects), rest[0], now)
       case 'add': {

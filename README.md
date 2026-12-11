@@ -23,10 +23,11 @@ report, with screenshots.
 /ts                         # today: own time per project, and Claude development time
 /ts list · /ts rm <name>
 /ts web                     # the report in the browser: day, week, month
+/ts app                     # the desktop app (publish your copy with /timesheet:ts-app)
 ```
 
 A time is today's `hh:mm`, refused in the future, before the running session's start, or inside
-time already logged. `stop`, `here`, `add`, `rm`, `list`, `web` and `help` cannot be project names.
+time already logged. `stop`, `here`, `add`, `rm`, `list`, `web`, `app` and `help` cannot be project names.
 
 **Status line** — `⏱ webshop 0:42 · today 3:15`: the running session, and today's own time on
 that project. Every session reads the clock again every 30 s; after 10 hours the session gets a
@@ -40,6 +41,14 @@ of a card to edit (`✎`), add (`+ session`) or delete (`✕`). `◀`/`▶` move
 day's cards, a week grid of projects × days and a month summary with a calendar, own time and
 Claude development time apart. It reloads every minute; edits stay in the pane.
 
+**Desktop app** — the same three views as a Claude artifact installed as an app from the Claude
+desktop app. It reads the time log itself every 30 s, so it stays current with no Claude Code
+session open, and puts the running project and today's total in the macOS menu bar. File access is
+granted only on an artifact of your own organization, so each user publishes their own copy:
+`/timesheet:ts-app` publishes it (or updates it) and records its link; open the link in the Claude
+desktop app and choose **Install as app**. Then `/ts app`, or the pane's `🖥`, opens it. Source:
+`artifact/index.html`.
+
 **Own time and development time** are never added together: own time is the clock, one project at
 a time; development time is forge-desk's lines, shown on the project holding their repository:
 overlapping Claude sessions on one project count once, sessions on different projects each in full.
@@ -51,6 +60,7 @@ overlapping Claude sessions on one project count once, sessions on different pro
 | `~/.claude/timesheet/projects.json` | the project list: names and their remotes |
 | `~/.claude/timesheet/clock.json` | the running clock, absent when stopped |
 | `~/.claude/timesheet/report.html` | the browser report |
+| `~/.claude/timesheet/app.json` | your copy of the desktop app, `{ slug, url }` |
 | `~/.claude/timelog/<yyyy-mm-dd>.jsonl` | the shared time log: one interval per line |
 
 The time log is a contract between tools, owned here: [docs/timelog.md](docs/timelog.md). This
@@ -81,7 +91,8 @@ npx tsx docs/demo/render-demo.mts /tmp/report-demo.html
 The repository root is the plugin, with no Node dependencies: file I/O goes through the mod
 runtime. Clock and project list: `hooks/clock.ts`; the `/ts` command: `hooks/command.ts`; time log
 files: `hooks/timelog.ts`; status line and totals: `hooks/summary.ts`; pane: `hooks/pane.tsx`,
-with the edit path in `hooks/edit.ts`; browser report: `hooks/report.ts`.
+with the edit path in `hooks/edit.ts`; browser report: `hooks/report.ts`; desktop app:
+`artifact/index.html`, a port of the report that reads the files itself (keep the two in step).
 
 Load it for one session, or in every session by adding the path to `CLAUDE_CODE_PLUGIN_DIRS` in the
 `env` block of `~/.claude/settings.json`:

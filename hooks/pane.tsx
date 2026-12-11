@@ -179,6 +179,7 @@ export async function renderPane(
   e: RenderInput<'Pane'>,
   onChange: () => Promise<void>,
   onOpenReport: () => Promise<void>,
+  onOpenApp: () => Promise<void>,
 ): Promise<JSX.Element> {
   const elements = $.ui.resolve(e)
   const { Box, Text, Button } = elements
@@ -304,6 +305,7 @@ export async function renderPane(
         <Box flexDirection="row" columnGap={1}>
           <Text dimColor>{`${formatDuration(ownTotal)}${devTotal >= 60 ? ` · dev ${formatDuration(devTotal)}` : ''}`}</Text>
           <Button key="browser" variant="secondary" onPress={() => void act($, () => onOpenReport())}>🌐</Button>
+          <Button key="app" variant="secondary" onPress={() => void act($, () => onOpenApp())}>🖥</Button>
         </Box>
       </Box>
       {message !== '' && <Text key="notice" color="red">{message}</Text>}
