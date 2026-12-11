@@ -19,8 +19,6 @@
 * { box-sizing: border-box; min-width: 0; }
 body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); overflow-x: clip; }
 .top { position: sticky; top: 0; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; z-index: 1; }
-body.app .top { padding-left: 84px; app-region: drag; -webkit-app-region: drag; }
-body.app .top button { app-region: no-drag; -webkit-app-region: no-drag; }
 h1 { font-size: 16px; margin: 0 8px 0 0; }
 button { font: inherit; color: var(--fg); cursor: pointer; }
 button:focus-visible { outline: 2px solid var(--dev); outline-offset: 2px; }
@@ -93,7 +91,7 @@ const SOURCE = 'timesheet'
 const DEV_SOURCE = 'forge-desk'
 const DAY_FILE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/
 const REFRESH_MS = 30 * 1000
-const WINDOW = { titleBarStyle: 'hiddenInset', dragHeight: 48, width: 1040, height: 740, minWidth: 560, minHeight: 420 }
+const WINDOW = { titleBarStyle: 'default', width: 1040, height: 740, minWidth: 560, minHeight: 420 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -455,7 +453,6 @@ window.addEventListener('hashchange', draw)
   desktop = typeof claude === 'undefined' ? null : await claude.use('desktop').catch(() => null)
   if (!desktop?.fs) return offerInstall()
   fs = desktop.fs
-  document.body.classList.add('app')
   desktop.app.dock.setIcon(drawIcon()).catch(() => {})
   await desktop.window.setOptions(WINDOW).catch(() => {})
   await askAccess()
