@@ -25,7 +25,7 @@ A project is a name, and optionally the repositories that belong to it. Add them
 ```
 
 - A name is letters, digits, `-`, `_` or `.`, and is unique whatever its case. The words of the
-  command — `stop`, `here`, `add`, `rm`, `list`, `web`, `help` — cannot be project names.
+  command — `stop`, `here`, `add`, `rm`, `list`, `web`, `app`, `help` — cannot be project names.
 - A repository is written as its remote, in any form git accepts
   (`git@hub.genro.com:anaci/anaci.git`, an `https://` URL, `host/owner/repo`); `here` takes the
   origin of the session's checkout. A project may have several repositories, and a repository
@@ -136,9 +136,16 @@ address (`#week/2026-11-30`), so a bookmark opens it again. Times are shown as t
 
 ### As a desktop app
 
-The same report exists as a Claude artifact that installs as an app: open
-[Timesheet](https://claude.ai/artifact/HzGj4qTXcDij2uZNCaqaDK) in the Claude desktop app and choose
-*Install as app*. On first launch it asks for file access (*Allow reading*): it reads
+The same report exists as a Claude artifact that installs as an app. The app reads your files, a
+permission Claude grants only on an artifact of your own organization, so you publish your own copy:
+
+1. `/timesheet:ts-app` publishes `artifact/index.html` as your artifact and writes its link to
+   `~/.claude/timesheet/app.json` (run it again after updating the plugin, to update the app).
+2. Open the link in the Claude desktop app and choose **Install as app**.
+3. From then on `/ts app`, or `🖥` beside `🌐` in the pane, opens it; before it is installed they
+   give you the link again.
+
+On first launch it asks for file access (*Allow reading*): it reads
 `~/.claude/timelog` and `~/.claude/timesheet` and writes nothing. Unlike `report.html` it reads the
 files itself every 30 s, so it is current even with no Claude Code session running, and a menu bar
 item shows the running project (`● webshop 2:15`) or today's own time, with today's projects in its
@@ -183,6 +190,7 @@ overlapping time are in [The time log](timelog.md), which this project owns.
 | `~/.claude/timesheet/projects.json` | your project list |
 | `~/.claude/timesheet/clock.json` | the running clock; absent when stopped |
 | `~/.claude/timesheet/report.html` | the browser report, rewritten every 30 s once it exists |
+| `~/.claude/timesheet/app.json` | your copy of the desktop app, written by `/timesheet:ts-app` |
 | `~/.claude/timelog/<yyyy-mm-dd>.jsonl` | the shared time log |
 
 Everything stays on your machine, in your home folder, outside any repository.

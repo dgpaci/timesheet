@@ -69,8 +69,9 @@ merged per project: it needs none of the ranking until it shows p2kit's lines to
 | `/ts stop [hh:mm]` | stop; a time corrects a clock left running |
 | `/ts add <name> [<remote> \| here ...]` · `/ts rm <name>` · `/ts list` | manage the project list |
 | `/ts web` | open the browser report (phase 3) |
+| `/ts app` | open the desktop app |
 
-`stop`, `here`, `add`, `rm`, `list`, `web`, `help` are reserved: no project may take those names. A time is
+`stop`, `here`, `add`, `rm`, `list`, `web`, `app`, `help` are reserved: no project may take those names. A time is
 refused in the future or before the running session's start.
 
 **Status line** — `⏱ anaci 0:42 · today 3:15`: the running session, and today's own time on that
@@ -132,6 +133,13 @@ time. It is a second reader of `docs/timelog.md`: it ports `parseDay`, `getCards
 rows of `hooks/report.ts`, so a change to how the report reads the log changes both. The view is in
 the hash as `#week-2026-11-30` (artifact hashes take no `/`). Never embeds data: a published
 version holds only the page. Republish with `publish_files` from the file, slug above.
+
+**Distribution.** `full-access` is granted only on an artifact of the viewer's own organization, so
+every user publishes their own copy with the `ts-app` skill (`skills/ts-app/SKILL.md`), which
+writes `~/.claude/timesheet/app.json` (`{ slug, url }`) and republishes to that slug on later runs.
+`/ts app` and the pane's `🖥` (`hooks/app.ts`) open the installed bundle,
+`~/Applications/Claude Apps/Timesheet.app` (named after the page's `<title>`), with `open`; not
+installed, they refuse with the link from `app.json`, or point at the skill when there is none.
 
 ## Phases
 
