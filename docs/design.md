@@ -85,9 +85,10 @@ A *Timesheet* tab, opened at session start beside the other mods' panes (and by 
 
 - **Header** — the day (`◀` previous, `▶` next and *Today* on a past day), its own and dev totals,
   the clock button, `🌐` to open the browser report and `🖥` the desktop app. The clock button, today
-  only: `▶` when stopped opens *Start on:* — `here` and every project, *Cancel* — and a pick starts
-  the clock through the same rules as `/ts <project>` and `/ts here` (`hooks/clock.ts`); `■` when
-  running stops it as `/ts stop`.
+  only: `▶` when stopped opens *Start on:* — every project, *Cancel*, and `+ <repo>` first when the
+  session's repository is in no project — and a pick starts the clock through the same rules as
+  `/ts <project>` (`hooks/clock.ts`); `+ <repo>` adds the project first, as `/ts add <repo> here`.
+  `■` when running stops it as `/ts stop`.
 - **One card per project** worked on that day, in the order work started: `●` running (green) or
   logged, `○` development time only; the time range, own time, `dev h:mm`; `▶` start (or switch) and
   `■` stop on today's cards; `▸` opens the sessions.

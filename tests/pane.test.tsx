@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { formatDay, shiftDay } from '../hooks/pane'
 import { toLocalIso } from '../hooks/timelog'
 import type { Engine } from './helpers'
-import { ANACI, CLOCK_FILE, DAY_FILE, lines, MINUTE, projects, setUp, T0, ts } from './helpers'
+import { ANACI, CLOCK_FILE, DAY_FILE, lines, MINUTE, projects, PROJECTS_FILE, setUp, T0, ts } from './helpers'
 
 const PANE = {
   plugin: 'timesheet',
@@ -79,21 +79,32 @@ test('the header button starts the clock on a picked project, and stops it', asy
   await ui.unmount()
 })
 
-test('the header button starts the clock on this session’s repository, as /ts here', async ($, on) => {
-  const { files } = await setUp(on, $, PROJECTS, `git@${ANACI.replace('/', ':')}.git`)
+test('the session’s repository in a project is not offered twice', async ($, on) => {
+  await setUp(on, $, PROJECTS, `git@${ANACI.replace('/', ':')}.git`)
   const ui = await mount($)
   await ui.press({ key: 'clock-start' })
-  await ui.press({ key: 'pick:here' })
-  expect(JSON.parse(files[CLOCK_FILE] ?? '{}')).toMatchObject({ project: 'anaci', remote: ANACI })
+  expect(await ui.find({ type: 'Button', key: 'pick:anaci' })).toBeDefined()
+  expect((await ui.findAll({ type: 'Button' })).filter(one => one.key?.startsWith('pick-new:'))).toHaveLength(0)
   await ui.unmount()
 })
 
-test('here is refused as /ts here refuses it when the repository is in no project', async ($, on) => {
+test('the session’s repository in no project is offered by its name, added and started', async ($, on) => {
   const { files } = await setUp(on, $, PROJECTS, 'git@github.com:someone/other.git')
   const ui = await mount($)
   await ui.press({ key: 'clock-start' })
-  await ui.press({ key: 'pick:here' })
-  expect((await ui.find({ type: 'Text', text: /is in no project/ }))?.text).toBe('github.com/someone/other is in no project: /ts add <name> here')
+  expect((await ui.find({ type: 'Button', key: 'pick-new:other' }))?.text).toBe('+ other')
+  await ui.press({ key: 'pick-new:other' })
+  expect(JSON.parse(files[PROJECTS_FILE] ?? '{}').projects.at(-1)).toEqual({ name: 'other', remotes: ['github.com/someone/other'] })
+  expect(JSON.parse(files[CLOCK_FILE] ?? '{}')).toMatchObject({ project: 'other', remote: 'github.com/someone/other' })
+  await ui.unmount()
+})
+
+test('a repository named as an existing project is refused as /ts add refuses it', async ($, on) => {
+  const { files } = await setUp(on, $, PROJECTS, 'git@github.com:someone/anaci.git')
+  const ui = await mount($)
+  await ui.press({ key: 'clock-start' })
+  await ui.press({ key: 'pick-new:anaci' })
+  expect(await ui.find({ type: 'Text', text: '"anaci" is already a project' })).toBeDefined()
   expect(CLOCK_FILE in files).toBe(false)
   await ui.unmount()
 })

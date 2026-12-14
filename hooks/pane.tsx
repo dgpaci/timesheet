@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, RenderInput } from 'claude-code'
 
 import type { Clock, DaySnapshot, SessionDraft, TimelogLine } from '../types'
-import { findByRemote, findProject, getHereProject, getProject, getSessionRemote, loadProjects, readClock, startClock, stopClock, TimesheetError } from './clock'
+import { addProject, findByRemote, findProject, getProject, getSessionRemote, loadProjects, readClock, startClock, stopClock, TimesheetError } from './clock'
 import { addSession, deleteSession, editSession, getLineKey, parseDayTime } from './edit'
 import { formatDuration } from './summary'
 import { DEV_SOURCE, getCoveredSeconds, getDay, getMidnight, readDay, SOURCE } from './timelog'
@@ -114,13 +114,21 @@ async function act($: EngineInterface, action: (home: string, now: number) => Pr
   await loadSnapshot($)
 }
 
-/** Starts the clock now on the project named `name`, or on this session's repository for `here`, as `/ts` does. */
+/** Starts the clock now on the project named `name`, as `/ts <project>` does. */
 export async function startProject($: EngineInterface, name: string, onChange: () => Promise<void>): Promise<void> {
   await update($, picking, () => false)
   await act($, async (home, now) => {
-    const projects = await loadProjects($, home)
-    const project = name === 'here' ? await getHereProject($, projects) : getProject(projects, name)
+    const project = getProject(await loadProjects($, home), name)
     await startClock($, home, project, now, now, await getSessionRemote($))
+  }, onChange)
+}
+
+/** Adds the session's repository as the project `name`, as `/ts add <name> here` does, and starts the clock on it. */
+export async function startNewProject($: EngineInterface, name: string, remote: string, onChange: () => Promise<void>): Promise<void> {
+  await update($, picking, () => false)
+  await act($, async (home, now) => {
+    const project = await addProject($, home, name, [remote])
+    await startClock($, home, project, now, now, remote)
   }, onChange)
 }
 
@@ -190,6 +198,10 @@ export async function renderPane(
   const editing = await read($, draft)
   const message = await read($, notice)
   const isPicking = await read($, picking)
+  // The session's repository when it is in no project yet: the picker offers to add it under its own name.
+  const sessionRemote = isPicking ? await getSessionRemote($) : undefined
+  const newRemote = sessionRemote && !findByRemote(view.projects, sessionRemote) ? sessionRemote : undefined
+  const newName = newRemote?.split('/').at(-1) ?? ''
   const canEdit = 'Input' in elements
   const frame = e.surface === 'desktop' ? { borderStyle: 'round' as const, borderDimColor: true } : {}
   const ownTotal = cards.reduce((sum, one) => sum + one.ownSeconds, 0)
@@ -313,7 +325,9 @@ export async function renderPane(
       {isToday && isPicking && (
         <Box key="pick" flexDirection="row" flexWrap="wrap" columnGap={2}>
           <Text dimColor>Start on:</Text>
-          <Button key="pick:here" plain onPress={() => void startProject($, 'here', onChange)}>here</Button>
+          {newRemote && (
+            <Button key={`pick-new:${newName}`} plain onPress={() => void startNewProject($, newName, newRemote, onChange)}>{`+ ${newName}`}</Button>
+          )}
           {view.projects.map(one => (
             <Button key={`pick:${one.name}`} plain onPress={() => void startProject($, one.name, onChange)}>{one.name}</Button>
           ))}

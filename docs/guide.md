@@ -88,10 +88,12 @@ bare `/ts`. It shows one day:
 - **The header** — the day, with `◀` to go back; on a past day `▶` and *Today* come back. On the
   right, the day's own and dev totals, the clock button, `🌐`, which opens the browser report, and
   `🖥`, which opens the desktop app.
-- **The clock button** — today, with the clock stopped, `▶` lists the projects and `here`, this
-  session's repository: picking one starts the clock, as `/ts <project>` or `/ts here` do, with the
-  same refusals (a repository in no project, for one). With the clock running it is `■`, which
-  stops it as `/ts stop`. A project picked while the clock runs on another is a switch.
+- **The clock button** — today, with the clock stopped, `▶` lists the projects: picking one starts
+  the clock, as `/ts <project>` does. When this session's repository is in no project yet, the list
+  starts with `+ <repo>`: it adds the repository as a project named after it, as
+  `/ts add <repo> here`, and starts the clock on it, with the same refusals (a name already taken,
+  or a word of `/ts`). With the clock running it is `■`, which stops it as `/ts stop`. A project
+  picked while the clock runs on another is a switch.
 - **One card per project** worked on that day, in the order work started. `●` is a project with
   clock time (green while it runs), `○` one with development time only. On today's cards, `■`
   stops the running clock and `▶` starts — or switches to — another project.
