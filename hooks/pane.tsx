@@ -2,10 +2,10 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, RenderInput } from 'claude-code'
 
 import type { Clock, DaySnapshot, SessionDraft, TimelogLine } from '../types'
-import { findByRemote, findProject, loadProjects, readClock, startClock, stopClock, TimesheetError } from './clock'
+import { addProject, findByRemote, findProject, getProject, getSessionRemote, loadProjects, readClock, startClock, stopClock, TimesheetError } from './clock'
 import { addSession, deleteSession, editSession, getLineKey, parseDayTime } from './edit'
 import { formatDuration } from './summary'
-import { DEV_SOURCE, getCoveredSeconds, getDay, getMidnight, getRemoteKey, readDay, SOURCE } from './timelog'
+import { DEV_SOURCE, getCoveredSeconds, getDay, getMidnight, readDay, SOURCE } from './timelog'
 
 export const PANE = 'timesheet'
 export const TITLE = 'Timesheet'
@@ -15,6 +15,7 @@ const snapshot = atom({ plugin: 'timesheet', key: 'snapshot' } as const, null, {
 const open = atom({ plugin: 'timesheet', key: 'open' } as const, '', { shape: 'open-1' })
 const draft = atom({ plugin: 'timesheet', key: 'draft' } as const, null, { shape: 'draft-1' })
 const notice = atom({ plugin: 'timesheet', key: 'notice' } as const, '', { shape: 'notice-1' })
+const picking = atom({ plugin: 'timesheet', key: 'picking' } as const, false, { shape: 'picking-1' })
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -113,17 +114,21 @@ async function act($: EngineInterface, action: (home: string, now: number) => Pr
   await loadSnapshot($)
 }
 
-async function getSessionRemote($: EngineInterface): Promise<string | undefined> {
-  const repo = await $.session.repo()
-
-  return repo?.remote ? getRemoteKey(repo.remote) : undefined
+/** Starts the clock now on the project named `name`, as `/ts <project>` does. */
+export async function startProject($: EngineInterface, name: string, onChange: () => Promise<void>): Promise<void> {
+  await update($, picking, () => false)
+  await act($, async (home, now) => {
+    const project = getProject(await loadProjects($, home), name)
+    await startClock($, home, project, now, now, await getSessionRemote($))
+  }, onChange)
 }
 
-export async function startProject($: EngineInterface, name: string, onChange: () => Promise<void>): Promise<void> {
+/** Adds the session's repository as the project `name`, as `/ts add <name> here` does, and starts the clock on it. */
+export async function startNewProject($: EngineInterface, name: string, remote: string, onChange: () => Promise<void>): Promise<void> {
+  await update($, picking, () => false)
   await act($, async (home, now) => {
-    const project = findProject(await loadProjects($, home), name)
-    if (!project) throw new TimesheetError(`"${name}" is not a project: /ts add ${name}`)
-    await startClock($, home, project, now, now, await getSessionRemote($))
+    const project = await addProject($, home, name, [remote])
+    await startClock($, home, project, now, now, remote)
   }, onChange)
 }
 
@@ -192,6 +197,11 @@ export async function renderPane(
   const openProject = await read($, open)
   const editing = await read($, draft)
   const message = await read($, notice)
+  const isPicking = await read($, picking)
+  // The session's repository when it is in no project yet: the picker offers to add it under its own name.
+  const sessionRemote = isPicking ? await getSessionRemote($) : undefined
+  const newRemote = sessionRemote && !findByRemote(view.projects, sessionRemote) ? sessionRemote : undefined
+  const newName = newRemote?.split('/').at(-1) ?? ''
   const canEdit = 'Input' in elements
   const frame = e.surface === 'desktop' ? { borderStyle: 'round' as const, borderDimColor: true } : {}
   const ownTotal = cards.reduce((sum, one) => sum + one.ownSeconds, 0)
@@ -304,10 +314,26 @@ export async function renderPane(
         </Box>
         <Box flexDirection="row" columnGap={1}>
           <Text dimColor>{`${formatDuration(ownTotal)}${devTotal >= 60 ? ` · dev ${formatDuration(devTotal)}` : ''}`}</Text>
+          {isToday && view.clock && <Button key="clock-stop" variant="secondary" onPress={() => void stopRunning($, onChange)}>■</Button>}
+          {isToday && !view.clock && (
+            <Button key="clock-start" variant="secondary" onPress={() => void update($, picking, now => !now)}>▶</Button>
+          )}
           <Button key="browser" variant="secondary" onPress={() => void act($, () => onOpenReport())}>🌐</Button>
           <Button key="app" variant="secondary" onPress={() => void act($, () => onOpenApp())}>🖥</Button>
         </Box>
       </Box>
+      {isToday && isPicking && (
+        <Box key="pick" flexDirection="row" flexWrap="wrap" columnGap={2}>
+          <Text dimColor>Start on:</Text>
+          {newRemote && (
+            <Button key={`pick-new:${newName}`} plain onPress={() => void startNewProject($, newName, newRemote, onChange)}>{`+ ${newName}`}</Button>
+          )}
+          {view.projects.map(one => (
+            <Button key={`pick:${one.name}`} plain onPress={() => void startProject($, one.name, onChange)}>{one.name}</Button>
+          ))}
+          <Button key="pick-cancel" plain onPress={() => void update($, picking, () => false)}>Cancel</Button>
+        </Box>
+      )}
       {message !== '' && <Text key="notice" color="red">{message}</Text>}
       {cards.length === 0 && <Text key="empty" dimColor>Nothing logged on this day.</Text>}
       {cards.map(cardBox)}

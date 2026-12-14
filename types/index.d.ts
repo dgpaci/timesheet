@@ -59,6 +59,8 @@ declare module 'claude-code' {
       draft: Shaped<SessionDraft | null>
       // The last refused action's message, '' for none.
       notice: Shaped<string>
+      // The header's ▶ was pressed: the projects to start the clock on are shown.
+      picking: Shaped<boolean>
     }
   }
 }

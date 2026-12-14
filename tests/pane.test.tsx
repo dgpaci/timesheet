@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { formatDay, shiftDay } from '../hooks/pane'
 import { toLocalIso } from '../hooks/timelog'
 import type { Engine } from './helpers'
-import { ANACI, CLOCK_FILE, DAY_FILE, lines, MINUTE, projects, setUp, T0 } from './helpers'
+import { ANACI, CLOCK_FILE, DAY_FILE, lines, MINUTE, projects, PROJECTS_FILE, setUp, T0, ts } from './helpers'
 
 const PANE = {
   plugin: 'timesheet',
@@ -59,6 +59,66 @@ test('the start and stop buttons drive the clock', async ($, on) => {
   await ui.press({ key: 'stop:admin' })
   expect(CLOCK_FILE in files).toBe(false)
   expect(lines(files[DAY_FILE]).map(line => [line.project, line.end])).toEqual([['admin', toLocalIso(T0 + 10 * MINUTE)]])
+  await ui.unmount()
+})
+
+test('the header button starts the clock on a picked project, and stops it', async ($, on) => {
+  const { files, clock } = await setUp(on, $, PROJECTS)
+  const ui = await mount($)
+  expect(await ui.find({ type: 'Button', key: 'pick:admin' })).toBeUndefined()
+  await ui.press({ key: 'clock-start' })
+  await ui.press({ key: 'pick:admin' })
+  expect(JSON.parse(files[CLOCK_FILE] ?? '{}').project).toBe('admin')
+  expect(await ui.find({ type: 'Button', key: 'pick:admin' })).toBeUndefined()
+  expect(await ui.find({ type: 'Button', key: 'clock-start' })).toBeUndefined()
+  await clock.set(T0 + 10 * MINUTE)
+  await ui.press({ key: 'clock-stop' })
+  expect(CLOCK_FILE in files).toBe(false)
+  expect(lines(files[DAY_FILE]).map(line => line.project)).toEqual(['admin'])
+  expect(await ui.find({ type: 'Button', key: 'clock-start' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('the session’s repository in a project is not offered twice', async ($, on) => {
+  await setUp(on, $, PROJECTS, `git@${ANACI.replace('/', ':')}.git`)
+  const ui = await mount($)
+  await ui.press({ key: 'clock-start' })
+  expect(await ui.find({ type: 'Button', key: 'pick:anaci' })).toBeDefined()
+  expect((await ui.findAll({ type: 'Button' })).filter(one => one.key?.startsWith('pick-new:'))).toHaveLength(0)
+  await ui.unmount()
+})
+
+test('the session’s repository in no project is offered by its name, added and started', async ($, on) => {
+  const { files } = await setUp(on, $, PROJECTS, 'git@github.com:someone/other.git')
+  const ui = await mount($)
+  await ui.press({ key: 'clock-start' })
+  expect((await ui.find({ type: 'Button', key: 'pick-new:other' }))?.text).toBe('+ other')
+  await ui.press({ key: 'pick-new:other' })
+  expect(JSON.parse(files[PROJECTS_FILE] ?? '{}').projects.at(-1)).toEqual({ name: 'other', remotes: ['github.com/someone/other'] })
+  expect(JSON.parse(files[CLOCK_FILE] ?? '{}')).toMatchObject({ project: 'other', remote: 'github.com/someone/other' })
+  await ui.unmount()
+})
+
+test('a repository named as an existing project is refused as /ts add refuses it', async ($, on) => {
+  const { files } = await setUp(on, $, PROJECTS, 'git@github.com:someone/anaci.git')
+  const ui = await mount($)
+  await ui.press({ key: 'clock-start' })
+  await ui.press({ key: 'pick-new:anaci' })
+  expect(await ui.find({ type: 'Text', text: '"anaci" is already a project' })).toBeDefined()
+  expect(CLOCK_FILE in files).toBe(false)
+  await ui.unmount()
+})
+
+test('picking another project while the clock runs is a switch', async ($, on) => {
+  const { files, clock } = await setUp(on, $, PROJECTS)
+  const ui = await mount($)
+  await ui.press({ key: 'clock-start' })
+  // Another session starts the clock while the list is open.
+  await ts($, { args: 'anaci' })
+  await clock.set(T0 + 5 * MINUTE)
+  await ui.press({ key: 'pick:admin' })
+  expect(JSON.parse(files[CLOCK_FILE] ?? '{}').project).toBe('admin')
+  expect(lines(files[DAY_FILE]).map(line => line.project)).toEqual(['anaci'])
   await ui.unmount()
 })
 
@@ -140,6 +200,7 @@ test('the previous day is shown without start buttons', async ($, on) => {
   expect((await ui.find({ type: 'Text', text: /Dec 2026/ }))?.text).toBe('Thu 3 Dec 2026')
   expect(await ui.find({ type: 'Text', text: '09:00–10:00' })).toBeDefined()
   expect(await ui.find({ type: 'Button', key: 'start:admin' })).toBeUndefined()
+  expect(await ui.find({ type: 'Button', key: 'clock-start' })).toBeUndefined()
   await ui.press({ key: 'today' })
   expect((await ui.find({ type: 'Text', text: /^Today/ }))?.text).toBe('Today · Fri 4 Dec 2026')
   await ui.unmount()
