@@ -15,7 +15,9 @@ export const PROJECTS_FILE = '/h/.claude/timesheet/projects.json'
 export const ANACI = 'hub.genro.com/anaci/anaci'
 
 /** A session in a checkout whose origin is `remote`, over an in-memory home `/h`; returns the files and the status line. */
-export async function setUp(on: On, $: Engine, files: Record<string, string> = {}, remote: string | null = null, now = T0, grow: string[] = []) {
+export async function setUp(on: On, $: Engine, initial: Record<string, string> = {}, remote: string | null = null, now = T0, grow: string[] = []) {
+  // A copy: a shared constant passed in (PROJECTS) must not carry one test's files into the next.
+  const files = { ...initial }
   const status: (string | undefined)[] = []
   const clock = mock.clock(on, { now })
   on('env.get', () => ({ value: '/h' }))

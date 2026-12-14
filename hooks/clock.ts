@@ -1,7 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 
 import type { Clock, Project, ProjectList } from '../types'
-import { appendLines, buildLines, getDay, getMidnight, readDay, SOURCE, toLocalIso } from './timelog'
+import { appendLines, buildLines, getDay, getMidnight, getRemoteKey, readDay, SOURCE, toLocalIso } from './timelog'
 
 const DIR = '.claude/timesheet'
 // Words of the /ts command: no project may take them.
@@ -41,6 +41,31 @@ export const findProject = (projects: Project[], name: string): Project | undefi
 
 export const findByRemote = (projects: Project[], remote: string): Project | undefined =>
   projects.find(one => one.remotes.includes(remote))
+
+/** The project named `name`, refused as `/ts <project>` refuses an unknown one. */
+export function getProject(projects: Project[], name: string): Project {
+  const project = findProject(projects, name)
+  if (project) return project
+  const names = projects.map(one => one.name).join(', ')
+  throw new TimesheetError(`"${name}" is not a project. ${names ? `Projects: ${names}.` : 'Add it with /ts add.'}`)
+}
+
+/** The session's origin as a remote key, undefined outside a repository with an origin. */
+export async function getSessionRemote($: EngineInterface): Promise<string | undefined> {
+  const repo = await $.session.repo()
+
+  return repo?.remote ? getRemoteKey(repo.remote) : undefined
+}
+
+/** The project of the session's repository, as `/ts here` picks it. */
+export async function getHereProject($: EngineInterface, projects: Project[]): Promise<Project> {
+  const remote = await getSessionRemote($)
+  if (!remote) throw new TimesheetError('this session is not in a repository with an origin')
+  const project = findByRemote(projects, remote)
+  if (!project) throw new TimesheetError(`${remote} is in no project: /ts add <name> here`)
+
+  return project
+}
 
 export async function addProject($: EngineInterface, home: string, name: string, remotes: string[]): Promise<Project> {
   if (!NAME.test(name)) throw new TimesheetError(`"${name}": a project name is letters, digits, "-", "_" or "."`)

@@ -2,7 +2,7 @@ import type { EngineInterface } from 'claude-code'
 
 import type { Project } from '../types'
 import { openApp } from './app'
-import { addProject, findByRemote, findProject, loadProjects, readClock, removeProject, startClock, stopClock, TimesheetError } from './clock'
+import { addProject, getHereProject, getProject, getSessionRemote, loadProjects, readClock, removeProject, startClock, stopClock, TimesheetError } from './clock'
 import { openReport } from './report'
 import { formatDuration, getSummaryText } from './summary'
 import { getDay, getRemoteKey, readDay } from './timelog'
@@ -28,27 +28,12 @@ export function parseTime(text: string | undefined, now: number): number | undef
   return at.getTime()
 }
 
-async function getSessionRemote($: EngineInterface): Promise<string | undefined> {
-  const repo = await $.session.repo()
-
-  return repo?.remote ? getRemoteKey(repo.remote) : undefined
-}
-
 async function start($: EngineInterface, home: string, project: Project, time: string | undefined, now: number): Promise<string> {
   const at = parseTime(time, now) ?? now
   const { clock, stopped } = await startClock($, home, project, at, now, await getSessionRemote($))
   const was = stopped ? `Stopped ${stopped.clock.project} (${formatDuration(stopped.seconds)}). ` : ''
 
   return `${was}Started ${clock.project} at ${clock.start.slice(11, 16)}.`
-}
-
-async function getHereProject($: EngineInterface, projects: Project[]): Promise<Project> {
-  const remote = await getSessionRemote($)
-  if (!remote) throw new TimesheetError('this session is not in a repository with an origin')
-  const project = findByRemote(projects, remote)
-  if (!project) throw new TimesheetError(`${remote} is in no project: /ts add <name> here`)
-
-  return project
 }
 
 async function resolveRemotes($: EngineInterface, words: string[]): Promise<string[]> {
@@ -101,14 +86,8 @@ export async function runCommand($: EngineInterface, args: string): Promise<stri
         return projects.length
           ? projects.map(one => `${one.name}${one.remotes.length ? ` — ${one.remotes.join(', ')}` : ''}`).join('\n')
           : 'No projects yet: /ts add <name> [<remote>|here ...]'
-      default: {
-        const project = findProject(projects, word)
-        if (!project) {
-          const names = projects.map(one => one.name).join(', ')
-          throw new TimesheetError(`"${word}" is not a project. ${names ? `Projects: ${names}.` : 'Add it with /ts add.'}`)
-        }
-        return await start($, home, project, rest[0], now)
-      }
+      default:
+        return await start($, home, getProject(projects, word), rest[0], now)
     }
   } catch (error) {
     if (error instanceof TimesheetError) return error.message

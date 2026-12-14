@@ -35,7 +35,9 @@ that project. Every session reads the clock again every 30 s; after 10 hours the
 
 **Pane** — *Timesheet*, beside the other mods' panes, shows a day as one card per project: time
 range, own time and Claude development time, `▶`/`■` to start, switch and stop, and the sessions
-of a card to edit (`✎`), add (`+ session`) or delete (`✕`). `◀`/`▶` move between days.
+of a card to edit (`✎`), add (`+ session`) or delete (`✕`). `◀`/`▶` move between days. The header's
+own `▶` starts the clock on any project, or on this session's repository (`here`), and turns into
+`■` while the clock runs: the same as `/ts <project>`, `/ts here` and `/ts stop`.
 
 **Browser report** — `/ts web`, or the pane's `🌐`, opens `~/.claude/timesheet/report.html`: the
 day's cards, a week grid of projects × days and a month summary with a calendar, own time and
